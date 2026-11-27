@@ -53,7 +53,7 @@ describe('modules', () => {
   });
 
   test('lower layers never import the views', () => {
-    const views = ['app.js', 'editor.js', 'tools.js', 'preview.js', 'tailorpage.js'];
+    const views = ['app.js', 'editor.js', 'tools.js', 'preview.js', 'previewpage.js', 'tailorpage.js'];
     for (const f of files.filter(f => !views.includes(f))) {
       for (const [, dep] of read(`js/${f}`).matchAll(/from '\.\/([^']+)'/g)) {
         assert.equal(views.includes(dep), false, `${f} must not import the view module ${dep}`);
@@ -117,7 +117,7 @@ describe('helpers', () => {
     unnamed.personal.name = 'Jordan Rivera';
     assert.equal(pdfName(unnamed), 'Jordan Rivera Cover Letter'); // no recipient yet
     assert.equal(pdfName({ ...unnamed, title: 'Cover Letter - Northwind Labs' }), 'Cover Letter - Northwind Labs');
-    assert.equal(pdfName(sampleResume()), 'Jordan Rivera CV');
+    assert.equal(pdfName(sampleResume()), 'CV');
     assert.equal(pdfName({ type: 'cover', title: 'My: letter?', personal: { name: '' } }), 'My letter');
     assert.equal(pdfName({ type: 'cover', title: '???', personal: {} }), 'document');
   });

@@ -60,8 +60,8 @@ export function browserBackend(key = STORAGE_KEY) {
   };
 }
 
-/** Used outside a browser (unit tests, tooling), where there is no localStorage. */
-function memoryBackend() {
+/** Keep documents in the current tab without writing to localStorage. */
+export function memoryBackend() {
   let value = null;
   return { read: () => value, write: v => { value = v; } };
 }

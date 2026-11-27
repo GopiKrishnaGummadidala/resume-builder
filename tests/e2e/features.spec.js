@@ -97,6 +97,14 @@ test.describe('tailor', () => {
       const letter = store.docs.find(d => d.type === 'cover' && d.tags.includes('Tailored'));
       return { cvTemplate: cv.templateId, cvTags: cv.tags, letterTemplate: letter.templateId, letterTitle: letter.title, letterPages: pageCount(letter) };
     });
+    await expect(page.locator('.t-full-preview')).toHaveCount(2);
+    await expect(page.locator('.t-full-preview').first()).toContainText('Preview CV');
+    await expect(page.locator('.t-full-preview').last()).toContainText('Preview Cover letter');
+    expect(await page.evaluate(async () => {
+      const { store } = await import('/js/store.js');
+      const { pageCount } = await import('/js/fit.js');
+      return pageCount(store.docs.find(d => d.type !== 'cover' && d.tags.includes('Tailored')));
+    })).toBeLessThanOrEqual(2);
     expect(made).toEqual({ cvTemplate: 'signature-one', cvTags: ['Tailored', 'Contoso'], letterTemplate: 'classic', letterTitle: 'Cover Letter - Contoso', letterPages: 1 });
   });
 
@@ -237,4 +245,206 @@ test.describe('editing view matches the PDF', () => {
       r.print.cols.forEach((h, i) => expect(Math.abs(r.edit.cols[i] - h), `${r.id}: column ${i + 1} ${r.edit.cols[i]} vs ${h}`).toBeLessThanOrEqual(3));
     }
   });
+});
+
+
+test('Signature keeps Languages on page two with comfortable skill gaps', async ({ page }) => {
+  const rows = await page.evaluate(async () => {
+    const { renderDoc } = await import('/js/templates.js');
+    const { paginate } = await import('/js/paginate.js');
+    const { sampleResume } = await import('/js/data.js');
+    await document.fonts.ready;
+    return [false, true].map(editable => {
+      const doc = sampleResume();
+      doc.templateId = 'signature';
+      doc.skills = Array.from({ length: 24 }, (_, i) => `Technology ${i + 1}`).join(', ');
+      const host = document.body.appendChild(document.createElement('div'));
+      host.style.cssText = 'position:absolute;left:0;top:0;width:794px';
+      host.innerHTML = renderDoc(doc, { editable });
+      const p = host.querySelector('.page');
+      const pages = paginate(p, 1123);
+      const bottom = sec => p.querySelector(`[data-sec="${sec}"]`).getBoundingClientRect().bottom - p.getBoundingClientRect().top;
+      const row = { pages, skills: bottom('skills'), certifications: bottom('certifications'),
+        languages: p.querySelector('[data-sec="languages"]').getBoundingClientRect().top - p.getBoundingClientRect().top,
+        gap: parseFloat(getComputedStyle(p.querySelector('.r-chips')).rowGap),
+        count: p.querySelectorAll('.r-chips span').length, repeated: paginate(p, 1123) };
+      host.remove();
+      return row;
+    });
+  });
+  for (const r of rows) {
+    expect(r.skills).toBeLessThanOrEqual(1097);
+    expect(r.certifications).toBeLessThanOrEqual(1097);
+    expect(r.languages).toBeGreaterThanOrEqual(1144);
+    expect(r.gap).toBeGreaterThanOrEqual(6.6);
+    expect(r.count).toBe(24);
+    expect(r.repeated).toBe(r.pages);
+  }
+  expect(rows[0].pages).toBe(rows[1].pages);
+});
+
+
+test('pasting mixed formatting into a bold achievement preserves normal text', async ({ page }) => {
+  await loadSamples(page);
+  const id = await page.evaluate(async () => {
+    const { store } = await import('/js/store.js');
+    const cv = store.docs.find(d => d.type !== 'cover');
+    cv.experience[0].bullets = '**Old bold text**';
+    store.update(cv);
+    return cv.id;
+  });
+  await page.goto(`/#edit-${id}`);
+  await page.locator('[data-edit-lines="experience.0.bullets"]').evaluate(el => {
+    el.focus();
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector('strong'));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    const data = new DataTransfer();
+    data.setData('text/html', '<p><strong>Led delivery</strong> with normal text.</p><p>Second normal bullet.</p>');
+    data.setData('text/plain', 'Led delivery with normal text.\nSecond normal bullet.');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  const read = () => page.evaluate(async id => (await import('/js/store.js')).store.get(id).experience[0].bullets, id);
+  await expect.poll(read).toBe('**Led delivery** with normal text.\nSecond normal bullet.');
+  await page.locator('.title-input').click();
+  await page.reload();
+  await expect(page.locator('[data-edit-lines="experience.0.bullets"] strong')).toHaveText('Led delivery');
+});
+
+
+test('Tailor does not offer an over-limit CV as ready or save a partial pair', async ({ page }) => {
+  await loadSamples(page);
+  await page.evaluate(async () => {
+    const { store } = await import('/js/store.js');
+    const cv = store.docs.find(d => d.type !== 'cover');
+    cv.education = Array.from({ length: 45 }, (_, i) => ({ ...cv.education[0], id: `education${i}`, details: 'Completed practical coursework and a substantial research project with an interdisciplinary engineering team.' }));
+    store.update(cv);
+  });
+  await page.goto('/#tailor');
+  await page.locator('[data-role="t-job"]').fill(JOB_AD);
+  await page.locator('.t-ai[data-ai="quick"]').click();
+  await page.locator('[data-act="t-generate"]').click();
+  await expect(page.locator('.t-review')).toBeVisible();
+  await page.locator('[data-act="t-save"]').click();
+  await expect(page.locator('[data-fit-warning]')).toContainText('Nothing has been saved');
+  await expect(page.locator('[data-download]')).toHaveCount(0);
+  const count = await page.evaluate(async () => (await import('/js/store.js')).store.docs.length);
+  expect(count).toBe(2);
+});
+
+
+test('clipboard bold markers are interpreted once, not doubled around role descriptions', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { clipboardLinesHtml, htmlToLines, editableToLines } = await import('/js/richtext.js');
+    const read = html => editableToLines(new DOMParser().parseFromString(html, 'text/html').body);
+    return {
+      plain: read(clipboardLinesHtml('', 'Delivered normal text.\nUsed **Python** for automation.', true)),
+      duplicate: htmlToLines('<p><strong>**Led delivery**</strong> with normal text.</p>'),
+      normal: htmlToLines('<p>First normal description.</p><p>Second normal description.</p>'),
+      visible: new DOMParser().parseFromString(clipboardLinesHtml('', 'Used **Python** for automation.', true), 'text/html').body.textContent,
+    };
+  });
+  expect(result.plain).toBe('Delivered normal text.\nUsed **Python** for automation.');
+  expect(result.duplicate).toBe('**Led delivery** with normal text.');
+  expect(result.normal).toBe('First normal description.\nSecond normal description.');
+  expect(result.visible).toBe('Used Python for automation.');
+});
+
+
+test('tailored CV and letter each open a read-only preview in another tab', async ({ page, context }) => {
+  await loadSamples(page);
+  await page.goto('/#tailor');
+  await page.locator('[data-role="t-job"]').fill(JOB_AD);
+  await page.locator('.t-ai[data-ai="quick"]').click();
+  await page.locator('[data-act="t-generate"]').click();
+  await page.locator('[data-act="t-save"]').click();
+  const links = page.getByRole('link', { name: 'Open preview in new tab' });
+  await expect(links).toHaveCount(2);
+  for (let i = 0; i < 2; i++) {
+    const [preview] = await Promise.all([context.waitForEvent('page'), links.nth(i).click()]);
+    await expect(preview.locator('.document-preview .page')).toBeVisible();
+    await expect(preview.locator('[contenteditable]')).toHaveCount(0);
+    await expect(preview.getByRole('button', { name: 'Download PDF' })).toBeVisible();
+    await expect(preview.locator('[data-preview-count]')).toContainText('page');
+    expect(await preview.evaluate(() => window.opener === null)).toBe(true);
+    await preview.reload();
+    await expect(preview.locator('.document-preview .page')).toBeVisible();
+    await preview.close();
+  }
+  await expect(page.locator('.t-done')).toBeVisible();
+  expect(page.url()).toContain('#tailor');
+});
+
+
+test('cover letter keeps Tab indentation and pasted lists after reload', async ({ page }) => {
+  const id = await page.evaluate(async () => {
+    const { blankLetter } = await import('/js/data.js');
+    const { store } = await import('/js/store.js');
+    const doc = blankLetter('banner');
+    doc.body = 'Opening paragraph.';
+    store.add(doc);
+    return doc.id;
+  });
+  await page.goto(`/#edit-${id}`);
+  const body = page.locator('.l-edit');
+  await body.evaluate(el => {
+    el.focus();
+    const range = document.createRange();
+    range.selectNodeContents(el.querySelector('p'));
+    range.collapse(true);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+  });
+  await page.keyboard.press('Tab');
+  const read = () => page.evaluate(async id => (await import('/js/store.js')).store.get(id).body, id);
+  await expect.poll(read).toContain('\tOpening');
+  await body.evaluate(el => {
+    el.focus();
+    const range = document.createRange(); range.selectNodeContents(el);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+    const data = new DataTransfer();
+    data.setData('text/html', '<p>My experience:</p><ul><li>Built <strong>Python</strong> services.</li><li>Improved delivery.</li></ul><p>Thank you.</p><ol><li>First result.</li><li>Second result.</li></ol>');
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect.poll(read).toContain('- Built **Python** services.');
+  await page.locator('.title-input').click();
+  await page.reload();
+  await expect(body.locator('ul li')).toHaveCount(2);
+  await expect(body.locator('ol li')).toHaveCount(2);
+  await expect(body.locator('strong')).toHaveText('Python');
+  // The form's Body textarea accepts tabs too, not focus navigation.
+  const textarea = page.locator('[data-path="body"]');
+  await textarea.focus();
+  await textarea.evaluate(el => el.setSelectionRange(0, 0));
+  await page.keyboard.press('Tab');
+  await expect.poll(read).toMatch(/^\t/);
+  await page.locator('.title-input').click();
+  await page.reload();
+  await expect.poll(read).toMatch(/^\t/);
+});
+
+
+test('Documents tag dropdown switches between tagged CV groups and all documents', async ({ page }) => {
+  await page.evaluate(async () => {
+    const { blankResume } = await import('/js/data.js');
+    const { store } = await import('/js/store.js');
+    for (const [title, tags] of [['Backend CV', ['.NET']], ['Frontend CV', ['Angular']], ['Full-stack CV', ['.NET', 'Angular']], ['Untagged CV', []]]) {
+      const cv = blankResume('signature');
+      cv.title = title; cv.tags = tags; store.add(cv);
+    }
+  });
+  await page.goto('/#documents');
+  const filter = page.getByLabel('Filter by tag', { exact: true });
+  await expect(page.locator('.doc-card')).toHaveCount(4);
+  await expect(filter.locator('option')).toHaveText(['All documents (4)', '.NET (2)', 'Angular (2)']);
+  await filter.selectOption('.NET');
+  await expect(page.locator('.doc-card h3')).toHaveText(['Full-stack CV', 'Backend CV']);
+  await expect(filter).toHaveValue('.NET');
+  await filter.selectOption('Angular');
+  await expect(page.locator('.doc-card')).toHaveCount(2);
+  await expect(page.locator('.doc-grid')).toContainText('Frontend CV');
+  await expect(page.locator('.doc-grid')).not.toContainText('Backend CV');
+  await filter.selectOption('');
+  await expect(page.locator('.doc-card')).toHaveCount(4);
 });

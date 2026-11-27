@@ -215,6 +215,9 @@ export function createApp({ db, secureCookies = 'auto', trustProxy = false, stat
         company: String(body.job?.company ?? '').slice(0, 120),
         role: String(body.job?.role ?? '').slice(0, 120),
         letterLanguage: body.job?.letterLanguage === 'job' ? 'job' : 'cv',
+        fitFeedback: String(body.job?.fitFeedback ?? '').slice(0, 500),
+        cvTemplate: String(body.job?.cvTemplate ?? '').slice(0, 40),
+        letterTemplate: String(body.job?.letterTemplate ?? '').slice(0, 40),
       };
       try {
         return [200, { plan: await tailor(doc, job) }];

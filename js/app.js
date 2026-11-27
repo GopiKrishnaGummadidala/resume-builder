@@ -1,6 +1,6 @@
 // Entry point: hash router, the list views (home, templates, documents) and app-wide actions.
 import { blankResume, sampleResume, blankLetter, sampleLetter } from './data.js';
-import { store, browserBackend, accountKey, parseState, STORAGE_KEY } from './store.js';
+import { store, browserBackend, memoryBackend, accountKey, parseState, STORAGE_KEY } from './store.js';
 import { api, createSync } from './account.js';
 import { TEMPLATES, TEMPLATE_FILTERS, esc } from './templates.js';
 import { fileToDoc } from './importer.js';
@@ -9,6 +9,7 @@ import { fitPages, miniPreview, pageObserver } from './preview.js';
 import { editorPage, mountEditor } from './editor.js';
 import { atsPage, mountAts, matchPage, mountMatch } from './tools.js';
 import { tailorPage, mountTailor } from './tailorpage.js';
+import { previewPage, mountPreview } from './previewpage.js';
 
 const app = document.getElementById('app');
 
@@ -66,7 +67,7 @@ async function useAccount(user) {
   account.sync?.stop();
   account.user = user;
   account.expired = false;
-  store.use(browserBackend(accountKey(user.id)));
+  store.use(user.delegated ? memoryBackend() : browserBackend(accountKey(user.id)));
   account.sync = createSync(store, setStatus);
   renderAccount();
   await account.sync.start();
@@ -193,9 +194,9 @@ function homePage() {
   return `
   <section class="hero">
     <div class="hero-copy">
-      <span class="pill">Free · No signup · Stays in your browser</span>
+      <span class="pill">${account.user ? 'Saved to your account' : 'Free · No signup required'}</span>
       <h1>Build a job-winning <span class="grad">CV & cover letter</span> in minutes</h1>
-      <p class="lead">Pick an ATS-friendly template, fill in your details with a built-in coach looking over your shoulder, and download a pixel-perfect PDF. Your data never leaves your browser.</p>
+      <p class="lead">Pick an ATS-friendly template, fill in your details with a built-in coach, and download your CV as a PDF.</p>
       <div class="cta-row">
         <button class="btn btn-primary btn-lg" data-act="new-resume">Create my CV</button>
         <button class="btn btn-ghost btn-lg" data-act="new-cover">Write a cover letter</button>
@@ -291,12 +292,14 @@ function documentsPage() {
   if (docTag && !tags.includes(docTag)) docTag = '';
   const docs = docTag ? all.filter(d => (d.tags || []).includes(docTag)) : all;
   const count = t => all.filter(d => (d.tags || []).includes(t)).length;
-  const tagBar = tags.length
-    ? `<div class="chips doc-filter" role="group" aria-label="Filter by tag">
-        <button class="chip ${docTag ? '' : 'active'}" data-act="doc-tag" data-tag="" aria-pressed="${!docTag}">All <span class="chip-n">${all.length}</span></button>
-        ${tags.map(t => `<button class="chip ${t === docTag ? 'active' : ''}" data-act="doc-tag" data-tag="${esc(t)}" aria-pressed="${t === docTag}">${esc(t)} <span class="chip-n">${count(t)}</span></button>`).join('')}
-      </div>`
-    : '';
+  const tagBar = `<div class="doc-filter doc-tag-filter">
+      <label for="document-tag-filter">Filter by tag</label>
+      <select id="document-tag-filter" data-role="document-tag-filter">
+        <option value=""${docTag ? '' : ' selected'}>All documents (${all.length})</option>
+        ${tags.map(t => `<option value="${esc(t)}"${t === docTag ? ' selected' : ''}>${esc(t)} (${count(t)})</option>`).join('')}
+      </select>
+      <span class="muted small" role="status">Showing ${docs.length} of ${all.length} documents</span>
+    </div>`;
   // The CV a cover letter goes with: the one sharing most of its tags (Tailor tags both alike), else the newest.
   const resumes = all.filter(d => d.type !== 'cover');
   const cvFor = letter => {
@@ -356,7 +359,9 @@ function documentsPage() {
         </div>
       </div>`}
     <p class="muted small">${account.user
-      ? `Saved to your account (${esc(account.user.email)}), with a working copy in this browser so you can keep editing offline.`
+      ? (account.user.delegated
+        ? `Saved to the shared workspace (${esc(account.user.email)}). Keep this tab open until changes finish saving.`
+        : `Saved to your account (${esc(account.user.email)}), with a working copy in this browser so you can keep editing offline.`)
       : 'Documents are saved automatically in this browser (localStorage). Use “Export JSON” in the editor to back them up.'}${
       account.available && !account.user ? ' <a href="#signup">Create an account</a> to keep them on any device.' : ''}</p>
   </section>`;
@@ -389,6 +394,12 @@ document.addEventListener('click', e => {
 
 // Import a CV into a new document. From a template card (data-tpl), it opens in that template.
 document.addEventListener('change', async e => {
+  if (e.target.matches('[data-role="document-tag-filter"]')) {
+    docTag = e.target.value;
+    route();
+    $('[data-role="document-tag-filter"]')?.focus();
+    return;
+  }
   if (e.target.dataset.act !== 'import') return;
   const f = e.target.files[0];
   if (!f) return;
@@ -419,6 +430,7 @@ function route() {
   if (!h) html = homePage();
   else if (view === 'templates') html = templatesPage(arg === 'cover' ? 'cover' : 'resume');
   else if (view === 'documents') html = documentsPage();
+  else if (view === 'preview') { html = previewPage(arg); mount = mountPreview; }
   else if (view === 'edit') { html = editorPage(arg); mount = mountEditor; }
   else if (view === 'ats') { html = atsPage(); mount = mountAts; }
   else if (view === 'login' || view === 'signup') { html = authPage(view); mount = () => $('.auth-form input')?.focus(); }

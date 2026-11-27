@@ -56,6 +56,24 @@ function numberPages(page, pageH, pages) {
  * @returns {number} the number of pages
  */
 export function paginate(page, pageH, { top = BREAK_MARGINS.top, bottom = BREAK_MARGINS.bottom } = {}) {
+  page.classList.remove('skills-compact', 'skills-dense');
+  const signature = page.classList.contains('tpl-signature') && !page.classList.contains('tpl-signature-one');
+  if (signature) {
+    // Fit the first-page sidebar, not the total page count: Languages belongs on page two.
+    // Reduce chip padding only when Skills + Certifications exceed their first-page budget.
+    unpaginate(page);
+    const fits = () => {
+      const sections = [...page.querySelectorAll('.r-side > .r-sec')]
+        .filter(el => ['skills', 'certifications'].includes(el.dataset.sec));
+      const scale = page.getBoundingClientRect().height / page.offsetHeight || 1;
+      return sections.every(el => (el.getBoundingClientRect().bottom - page.getBoundingClientRect().top) / scale <= pageH - bottom);
+    };
+    if (!fits()) page.classList.add('skills-compact');
+  }
+  return paginateLayout(page, pageH, { top, bottom });
+}
+
+function paginateLayout(page, pageH, { top, bottom }) {
   unpaginate(page);
   const scale = page.getBoundingClientRect().height / page.offsetHeight || 1;
   const origin = () => page.getBoundingClientRect().top;
@@ -70,6 +88,11 @@ export function paginate(page, pageH, { top = BREAK_MARGINS.top, bottom = BREAK_
   // measured only after the blocks before it have been placed.
   for (const el of page.querySelectorAll(BLOCKS.join(','))) {
     if (whole.some(w => w.contains(el))) continue;
+    if (page.classList.contains('tpl-signature') && !page.classList.contains('tpl-signature-one')
+      && el.matches('.r-side > [data-sec="languages"]') && el.previousElementSibling
+      && box(el).top < pageH + top) {
+      push(el, pageH + top - box(el).top, box);
+    }
     const span = extent(el, box, usable);
     if (!span || span.bottom - span.top > usable) continue; // too tall to keep whole: it may split inside
     if (el.matches(BLOCKS[0])) whole.push(el);

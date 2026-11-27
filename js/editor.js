@@ -8,7 +8,7 @@ import {
 import { store } from './store.js';
 import { TEMPLATES, renderDoc, esc, letterBlocks, sectionLayout } from './templates.js';
 import { coachResume, coachLetter, strengthenBullet } from './analysis.js';
-import { htmlToLetterText, editableToLetterText, editableToLines, toggleBold, toggleHeading, editableBold, editableHeading } from './richtext.js';
+import { htmlToLetterText, htmlToLines, clipboardLinesHtml, editableToLetterText, editableToLines, toggleBold, toggleHeading, editableBold, editableHeading } from './richtext.js';
 import { $, $$, toast, confirmDialog, fileNameDialog, setPath, getPath } from './ui.js';
 import { saveFile } from './platform.js';
 import { buildPdf, pdfName } from './pdf-export.js';
@@ -533,7 +533,6 @@ export function mountEditor() {
   root.addEventListener('input', e => {
     const path = e.target.dataset.path;
     if (!path) return;
-    if (path === 'recipient.name' && doc.type === 'cover') syncGreeting(e.target.value);
     const autoTitle = titleIsAuto();
     setPath(doc, path, e.target.value);
     if (autoTitle && path.startsWith('recipient.')) syncTitle();
@@ -544,10 +543,11 @@ export function mountEditor() {
   // Letter body: keep bold when pasting formatted text, and Ctrl/Cmd+B to bold the selection.
   const bodyBox = () => $('[data-path="body"]', root);
   root.addEventListener('paste', e => {
-    if (e.target !== bodyBox()) return;
+    const cvText = doc.type !== 'cover' && e.target.matches('textarea[data-path]');
+    if (e.target !== bodyBox() && !cvText) return;
     const html = e.clipboardData?.getData('text/html');
     if (!html) return; // plain text: let the browser paste normally
-    const text = htmlToLetterText(html);
+    const text = cvText ? htmlToLines(html) : htmlToLetterText(html);
     if (text == null) return;
     e.preventDefault();
     e.target.setRangeText(text, e.target.selectionStart, e.target.selectionEnd, 'end');
@@ -555,6 +555,14 @@ export function mountEditor() {
     toast('Pasted with bold text kept');
   });
   root.addEventListener('keydown', e => {
+    if (e.key === 'Tab' && !e.shiftKey && (e.target === bodyBox() || e.target.closest?.('.l-edit'))) {
+      e.preventDefault();
+      if (e.target === bodyBox()) {
+        e.target.setRangeText('\t', e.target.selectionStart, e.target.selectionEnd, 'end');
+        e.target.dispatchEvent(new Event('input', { bubbles: true }));
+      } else document.execCommand('insertText', false, '\t');
+      return;
+    }
     if (e.target === bodyBox() && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
       e.preventDefault();
       toggleBold(e.target);
@@ -577,13 +585,11 @@ export function mountEditor() {
     }
   });
   // Single-line fields on the page (recipient, date, greeting, closing).
-  const greetingFor = name => `Dear ${name || 'Hiring Manager'},`;
   live.addEventListener('input', e => {
     const fieldEl = e.target.closest?.('[data-edit-field]');
     if (!fieldEl) return;
     const path = fieldEl.dataset.editField;
     const value = fieldEl.textContent.replace(/\s+/g, ' ').trim();
-    if (path === 'recipient.name') syncGreeting(value);
     const autoTitle = titleIsAuto();
     setPath(doc, path, value);
     if (autoTitle && path.startsWith('recipient.')) syncTitle();
@@ -601,16 +607,6 @@ export function mountEditor() {
     doc.title = letterTitle(doc) || LETTER_TITLE;
     const input = $('.title-input', root);
     if (input) input.value = doc.title;
-  }
-  // Keep "Dear …," in step with the recipient name unless the greeting was customised.
-  function syncGreeting(newName) {
-    const auto = !doc.greeting?.trim() || doc.greeting.trim() === greetingFor(doc.recipient.name.trim()) || doc.greeting.trim() === greetingFor('');
-    if (!auto) return;
-    doc.greeting = greetingFor(newName.trim());
-    const g = $('[data-edit-field="greeting"]', live);
-    if (g && document.activeElement !== g) g.textContent = doc.greeting;
-    const gi = $('.ed-form [data-path="greeting"]', root);
-    if (gi) gi.value = doc.greeting;
   }
   live.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.closest?.('[data-edit-field]')) { e.preventDefault(); e.target.blur(); }
@@ -632,10 +628,12 @@ export function mountEditor() {
     save();
   });
   live.addEventListener('paste', e => {
-    if (!e.target.closest?.('[data-edit-lines]')) return;
-    e.preventDefault(); // text only: never the source's fonts, colours or markup
-    const text = e.clipboardData?.getData('text/plain') || '';
-    if (text) document.execCommand('insertText', false, text);
+    const lines = e.target.closest?.('[data-edit-lines]');
+    if (!lines) return;
+    e.preventDefault();
+    const fragment = clipboardLinesHtml(e.clipboardData?.getData('text/html') || '',
+      e.clipboardData?.getData('text/plain') || '', lines.tagName === 'UL');
+    if (fragment) document.execCommand('insertHTML', false, fragment);
   });
   root.addEventListener('click', e => {
     const opener = e.target.closest?.('[data-edit-open]');

@@ -5,15 +5,16 @@
 //      ChatGPT, Claude or Gemini website (the prompt is copied and the site opened; paste its answer back).
 //   4. Review each change, then download the tailored CV and its one-page cover letter.
 import { store } from './store.js';
-import { esc, TEMPLATES } from './templates.js';
+import { esc, TEMPLATES, renderDoc } from './templates.js';
 import { $, $$, toast } from './ui.js';
 import { api } from './account.js';
-import { blankLetter } from './data.js';
+import { blankLetter, pageSize } from './data.js';
 import { miniPreview, fitPages, pageObserver } from './preview.js';
 import { copyPrompt, parseReply, reviewPlan, buildTailored, buildLetter, JOB_MAX_CHARS } from './tailor.js';
 import { fileToDoc } from './importer.js';
 import { quickPlan } from './quicktailor.js';
-import { fitOnePage } from './fit.js';
+import { fitOnePage, fitToPages } from './fit.js';
+import { paginate } from './paginate.js';
 import { downloadPdf } from './editor.js';
 
 const PREFS_KEY = 'craftfolio.tailor';
@@ -106,7 +107,7 @@ export function tailorPage(pre) {
             <option value="cv" ${p.lang !== 'job' ? 'selected' : ''}>Same as my CV</option><option value="job" ${p.lang === 'job' ? 'selected' : ''}>Same as the job ad</option></select></label>
         </div>
       </div>
-      <p class="muted small">The cover letter always fits on one page. Your CV stays in its own language.</p>
+      <p class="muted small">Your current role’s responsibilities are tailored to the job. CV: up to two pages. Cover letter: one page. Both are checked before download.</p>
     </div>
 
     <div class="t-step">
@@ -149,6 +150,7 @@ export function mountTailor(account) {
   const canFetch = account.available && !!account.user;
   let source = ''; // the job ad's site, when read from a link
   let fetchedFrom = ''; // the link last read
+  let fitFeedback = '';
   let review = null; // { doc, job, changes, rejected, found, matched, missing, notes }
 
   // ---- step 1: the job ----
@@ -251,6 +253,9 @@ export function mountTailor(account) {
     description: URL_ONLY.test(field('t-job').value.trim()) ? '' : field('t-job').value.trim(),
     company: field('t-company').value.trim(),
     role: field('t-role').value.trim(),
+    fitFeedback,
+    cvTemplate: field('t-cv-tpl').value,
+    letterTemplate: field('t-letter-tpl').value,
     letterLanguage: field('t-lang').value,
     source,
   });
@@ -411,7 +416,7 @@ export function mountTailor(account) {
           ${body(c)}
         </article>`).join('') : '<p class="muted">No changes were proposed that passed the checks.</p>'}
       ${r.rejected.length ? `<details class="t-rejected"><summary>Why ${r.rejected.length} proposal${r.rejected.length === 1 ? ' was' : 's were'} left out</summary><ul>${r.rejected.map(x => `<li><strong>${esc(x.label)}:</strong> ${esc(x.reason)}</li>`).join('')}</ul></details>` : ''}
-      <div class="cta-row t-save-row"><button class="btn btn-primary btn-lg" data-act="t-save" ${r.changes.length ? '' : 'disabled'}>Create my tailored documents</button>
+      <div class="cta-row t-save-row"><button class="btn btn-primary btn-lg" data-act="t-save" ${r.changes.length ? '' : 'disabled'}>Create &amp; preview my tailored documents</button>
         <span class="muted small">Saved next to the original, tagged “Tailored”${r.job.company ? ` and “${esc(r.job.company.slice(0, 24))}”` : ''}.</span></div>
     </div>`;
   }
@@ -420,14 +425,15 @@ export function mountTailor(account) {
     const card = (d, what, extra = '') => `<article class="t-made">
         <div class="t-thumb small">${miniPreview(d)}</div>
         <div class="t-made-info"><span class="badge ${d.type === 'cover' ? 'badge-alt' : ''}">${what}</span><h3>${esc(d.title)}</h3><p class="muted small">${esc(TEMPLATES.find(t => t.id === d.templateId)?.name || '')} template${extra}</p>
-          <div class="cta-row"><button class="btn btn-primary" data-download="${d.id}">Download PDF</button><a class="btn btn-ghost" href="#edit-${d.id}">Open to edit</a></div></div>
-      </article>`;
+          <div class="cta-row"><button class="btn btn-primary" data-download="${d.id}">Download PDF</button><a class="btn btn-ghost" href="#preview-${d.id}" target="_blank" rel="noopener noreferrer">Open preview in new tab</a><a class="btn btn-ghost" href="#edit-${d.id}">Open to edit</a></div></div>
+      </article><details class="t-full-preview" open><summary>Preview ${what} · ${esc(extra)}</summary><div class="page-fit" data-preview-height="${pageSize(d).H}">${renderDoc(d)}</div></details>`;
     result.innerHTML = `<div class="t-step t-done">
       <h2><span class="t-num">✓</span>Your tailored documents are ready</h2>
       ${made.map(m => card(m.doc, m.doc.type === 'cover' ? 'Cover letter' : 'CV', m.extra)).join('')}
       <p class="muted small">Both are saved in My documents. Read them once before you send them; you can still change anything.</p>
       <div class="cta-row"><button class="btn btn-ghost" data-act="t-again">Tailor for another job</button><a class="btn btn-ghost" href="#documents">Go to my documents</a></div>
     </div>`;
+    result.querySelectorAll('.t-full-preview .page').forEach(p => paginate(p, Number(p.parentElement.dataset.previewHeight)));
     result.querySelectorAll('.page-fit').forEach(el => pageObserver.observe(el));
     requestAnimationFrame(() => fitPages());
     result.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -442,6 +448,7 @@ export function mountTailor(account) {
     source = '';
     fetchedFrom = '';
     review = null;
+    fitFeedback = '';
     result.innerHTML = '';
     status('');
     refresh();
@@ -479,18 +486,28 @@ export function mountTailor(account) {
     if (!e.target.closest('[data-act="t-save"]') || !review) return;
     const accepted = review.changes.filter((_, i) => $(`[data-change="${i}"]`, result)?.checked);
     if (!accepted.length) { toast('Tick at least one change to keep.'); return; }
-    const settings = { ...review.job, templateId: field('t-cv-tpl').value, letterTemplateId: field('t-letter-tpl').value };
-    const tailored = buildTailored(review.doc, accepted, settings);
-    store.add(tailored);
-    const made = [{ doc: tailored }];
-    const letterChange = field('t-letter').checked && accepted.find(c => c.key === 'letter');
-    if (letterChange) {
-      await document.fonts?.ready;
-      // One page, always: when the template's spacing makes it spill over, tighten it now.
-      const fit = fitOnePage(buildLetter(tailored, letterChange, settings));
-      store.add(fit.doc);
-      made.push({ doc: fit.doc, extra: fit.pages > 1 ? ` · runs to ${fit.pages} pages: shorten it` : fit.changed ? ' · spacing tightened to fit one page' : ' · one page' });
+    if (field('t-letter').checked && !accepted.some(c => c.key === 'letter')) {
+      toast('Include the cover letter in the reviewed changes, or turn off the cover letter option. If it was rejected, generate a new proposal.');
+      return;
     }
+    const settings = { ...review.job, templateId: field('t-cv-tpl').value, letterTemplateId: field('t-letter-tpl').value };
+    await document.fonts?.ready;
+    const cvFit = fitToPages(buildTailored(review.doc, accepted, settings), 2);
+    const made = [{ doc: cvFit.doc, extra: ` · ${cvFit.pages} page${cvFit.pages === 1 ? '' : 's'}` }];
+    const letterChange = field('t-letter').checked && accepted.find(c => c.key === 'letter');
+    const letterFit = letterChange ? fitOnePage(buildLetter(cvFit.doc, letterChange, settings)) : null;
+    if (cvFit.pages > 2 || (letterFit && letterFit.pages > 1)) {
+      fitFeedback = `CV currently measures ${cvFit.pages} pages; limit 2. ${letterFit ? `Cover letter measures ${letterFit.pages} pages; limit 1.` : ''} Shorten the proposed summary, responsibility bullets and letter, keeping the facts and main responsibilities.`;
+      let warning = result.querySelector('[data-fit-warning]');
+      if (!warning) { warning = document.createElement('p'); warning.dataset.fitWarning = ''; warning.setAttribute('role', 'alert'); result.appendChild(warning); }
+      warning.textContent = `${fitFeedback} Nothing has been saved. Select Generate again for a shorter proposal, or edit the source CV. Documents will be ready only after the page limits pass.`;
+      warning.scrollIntoView({ block: 'center' });
+      return;
+    }
+    if (letterFit) made.push({ doc: letterFit.doc, extra: ' · 1 page' });
+    // Check both drafts before saving either, so no over-limit document is marked ready.
+    for (const m of made) store.add(m.doc);
+    fitFeedback = '';
     toast(made.length > 1 ? 'Created your tailored CV and cover letter.' : 'Created your tailored CV.');
     renderDone(made);
   });

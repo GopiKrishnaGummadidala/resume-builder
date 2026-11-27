@@ -127,15 +127,15 @@ test.describe('cover letter', () => {
     await expect(live(page).locator('.b-close')).toContainText('Jordan Rivera');
   });
 
-  test('editing the recipient on the page updates the greeting, the form and storage', async ({ page }) => {
+  test('editing the recipient updates the form and storage without changing the greeting', async ({ page }) => {
     await newLetter(page);
     const rec = live(page).locator('[data-edit-field="recipient.name"]');
     await rec.click({ clickCount: 3 });
     await page.keyboard.type('Mr. Brandt');
     await page.keyboard.press('Enter');
     await expect(field(page, 'recipient.name')).toHaveValue('Mr. Brandt');
-    await expect(field(page, 'greeting')).toHaveValue('Dear Mr. Brandt,');
-    await expect(live(page)).toContainText('Dear Mr. Brandt,');
+    await expect(field(page, 'greeting')).toHaveValue('Dear Hiring Manager,');
+    await expect(live(page)).toContainText('Dear Hiring Manager,');
     await page.reload();
     await expect(live(page).locator('[data-edit-field="recipient.name"]')).toHaveText('Mr. Brandt');
   });
