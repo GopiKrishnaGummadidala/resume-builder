@@ -41,6 +41,13 @@ export const TEMPLATES = [
     sections: ['skills', 'experience', 'education', 'certifications', 'achievements', 'projects', 'languages', 'interests'],
     tags: ['single', 'photo', 'creative'], desc: 'Large photo with your summary beside it, a dark contact band, a timeline of your work, two-up grids for education, certificates and awards, and language rings.',
   },
+  {
+    id: 'atlas', name: 'Atlas', layout: 'single', header: 'atlas', summaryInHeader: true,
+    skills: 'grouped', entries: 'list', levels: false, pageNumbers: true, dateSep: ' - ',
+    labels: { Skills: 'Technical skills', Experience: 'Work experience', Achievements: 'Awards', Certifications: 'Certificates', Conferences: 'Conferences & courses', Volunteering: 'Volunteer experience' },
+    sections: ['skills', 'experience', 'achievements', 'certifications', 'conferences', 'projects', 'volunteering', 'education', 'languages', 'interests'],
+    tags: ['single', 'creative'], desc: 'Teal contact card, gold accents, grouped technical skills, full-width experience and paired awards and certificates. Inspired by the two-page IT CV reference.',
+  },
   { id: 'classic', name: 'Classic', layout: 'single', header: 'plain', skills: 'inline', tags: ['ats', 'single'], desc: 'Centered header, single column. Safest choice for applicant tracking systems.' },
   { id: 'minimal', name: 'Minimal', layout: 'single', header: 'plain', skills: 'inline', tags: ['ats', 'single'], desc: 'Quiet, left-aligned layout with hairline rules. Great for conservative industries.' },
   { id: 'executive', name: 'Executive', layout: 'single', header: 'plain', skills: 'inline', tags: ['ats', 'single'], desc: 'Bold color header band for senior and leadership roles.' },
@@ -152,15 +159,24 @@ const ICONS = {
   github: '<svg viewBox="0 0 24 24" class="fill"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7c-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>',
 };
 
+// Simplified contact symbols sized for Atlas's small white tiles.
+const ATLAS_CONTACT_ICONS = {
+  ...ICONS,
+  email: '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 6 9 7 9-7"/></svg>',
+  phone: '<svg viewBox="0 0 24 24"><rect x="5" y="1" width="14" height="22" rx="2"/><path d="M10 19.5h4"/></svg>',
+  location: '<svg viewBox="0 0 24 24"><path d="m1.5 5 6-3 7 3 6-3v8M1.5 5v17l6-3 5 2M7.5 2v17M14.5 5v5"/><path d="M22.5 15.5c0 3-4.5 7-4.5 7s-4.5-4-4.5-7a4.5 4.5 0 0 1 9 0z"/><circle cx="18" cy="15.5" r="1.5"/></svg>',
+  linkedin: '<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="1" fill="currentColor" stroke="none"/><circle cx="6.5" cy="6.5" r="1.6" fill="white" stroke="none"/><path d="M5 10h3v9H5zm5 0h3v1.2c.6-1 1.5-1.5 2.8-1.5 2.5 0 3.2 1.6 3.2 4V19h-3v-4.7c0-1.2-.3-2-1.4-2-1.3 0-1.6 1-1.6 2.2V19h-3z" fill="white" stroke="none"/></svg>',
+};
+
 /**
  * Contact items with icons, linked to the profile. LinkedIn/GitHub are shown as full addresses
  * (best for ATS parsers, which often ignore links), or as bare handles like on a printed letterhead.
  */
-function iconContacts(p, full = false) {
+function iconContacts(p, full = false, icons = ICONS) {
   const handle = v => v.replace(/^https?:\/\//, '').replace(/^(www\.)?(linkedin\.com\/in|github\.com)\//i, '').replace(/\/$/, '');
   const shown = full ? { linkedin: v => fullLink('linkedin', v), github: v => fullLink('github', v) } : { linkedin: handle, github: handle };
   return CONTACT_KINDS.filter(k => p[k])
-    .map(k => contactLink(k, p[k], `${ICONS[k]}<span>${esc((shown[k] || String)(p[k]))}</span>`, `b-ci${k === 'email' ? ' b-upper' : ''}`))
+    .map(k => contactLink(k, p[k], `${icons[k]}<span>${esc((shown[k] || String)(p[k]))}</span>`, `b-ci${k === 'email' ? ' b-upper' : ''}`))
     .join('');
 }
 
@@ -202,9 +218,27 @@ const SECTION_ICONS = {
   Skills: '<path d="M15.5 3.5a4.5 4.5 0 0 0-4.3 5.9l-7.4 7.4a1.9 1.9 0 0 0 2.7 2.7l7.4-7.4a4.5 4.5 0 0 0 5.9-4.3l-2.7 2.7-2.6-.6-.6-2.6z"/><path d="m4 4 1.3 3.2 1.7.4 5.3 5.3M4 4l3.2 1.3.4 1.7M13.5 15.5l4.3 4.3a1.6 1.6 0 0 0 2.3-2.3l-4.3-4.3"/>',
   Languages: '<path d="M3 5.5h9M7.5 3v2.5M5 5.5c.8 2.7 2.8 5 5.5 6.3M10 5.5c-.8 3.5-3.1 6.4-6.5 7.7"/><path d="m12.5 21 4.2-9.5L21 21M14 17.5h5.5"/>',
   Certifications: '<path d="M14 21H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h8l5 5v4"/><path d="M14 3v5h5M8.5 9h3M8.5 12.5h5M8.5 16h3"/><circle cx="17.5" cy="16" r="2.7"/><path d="m16 18.3-.8 3.2 2.3-1.1 2.3 1.1-.8-3.2"/>',
+  Conferences: '<rect x="3" y="3" width="18" height="12" rx="1"/><path d="M6 21v-3m6 3v-3m6 3v-3M7 7h10M7 10h6"/>',
+  Volunteering: '<path d="M12 21S3 15 3 9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 12-9 12z"/>',
   Contact: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   Achievements: '<circle cx="12" cy="9" r="6"/><circle cx="12" cy="9" r="3"/><path d="m8.4 13.8-2 7.2 5.6-3 5.6 3-2-7.2"/>',
   Interests: '<path d="M7 21h10M8.5 21l.8-5.2C7.6 15 6.5 13.5 6.5 11.7L10.5 6V3.5l2 1.8h.8c3.1 0 5.2 3 5.2 6.4V21"/><path d="M11 9.5h.01"/>',
+};
+
+// Atlas uses the reference's symbols; other templates retain their existing icon set.
+const ATLAS_ICONS = {
+  Summary: '<path d="M5 5h14M5 10h14M5 15h14M5 20h9"/>',
+  Education: '<path d="m2 8 10-4 10 4-10 4zM6 10v7c3.5 2.5 8.5 2.5 12 0v-7M22 8v8"/>',
+  Experience: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7V3h8v4M2 12c6 3 14 3 20 0M10 12h4v4h-4z"/>',
+  Skills: '<path d="m10 2-.7 3-2.5 1.4L4 5.5 2 9l2.2 2v2L2 15l2 3.5 2.8-.9L9.3 19l.7 3h4l.7-3 2.5-1.4 2.8.9 2-3.5-2.2-2v-2L22 9l-2-3.5-2.8.9L14.7 5 14 2z"/><path d="m9 9-3 3 3 3m6-6 3 3-3 3m-2-7-2 10"/>',
+  Projects: '<circle cx="12" cy="4" r="2"/><path d="m11 6-7 16m9-16 7 16M7 14c3 3 7 3 10 0M3 9l3 2m12 0 3-2"/>',
+  Achievements: '<path d="M7 2h10v6c0 4-2 6-5 7-3-1-5-3-5-7V2zM7 4H3v4c0 3 2 4 5 4m9-8h4v4c0 3-2 4-5 4M12 15v6m-4 1h8"/>',
+  Certifications: '<path d="M7 2h9l5 5v15H9M16 2v6h5"/><circle cx="7" cy="13" r="4"/><path d="m4 16-1 6 4-2 4 2-1-6M6 12h2v2H6z"/>',
+  Conferences: '<rect x="3" y="2" width="18" height="10" rx="1"/><circle cx="6" cy="15" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="18" cy="15" r="2"/><path d="M3 22v-2a3 3 0 0 1 6 0v2m0 0v-2a3 3 0 0 1 6 0v2m0 0v-2a3 3 0 0 1 6 0v2"/>',
+  Volunteering: '<path d="M8 12V5a1 1 0 0 1 2 0v6-8a1 1 0 0 1 2 0v8-7a1 1 0 0 1 2 0v7-5a1 1 0 0 1 2 0v7M8 12l-2-2a1.5 1.5 0 0 0-2 2l5 9h6"/><path d="M18 22s-5-3.5-5-6a2.7 2.7 0 0 1 5-1.3 2.7 2.7 0 0 1 5 1.3c0 2.5-5 6-5 6z"/>',
+  Languages: '<path d="M2 5h12M8 2v3M5 5c1 5 4 8 8 10M12 5c-1 5-5 10-10 12m12 5 4-11 4 11m-6.5-4h5"/>',
+  Interests: '<path d="m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1z"/>',
+  Contact: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m3 6 9 7 9-7"/>',
 };
 
 /**
@@ -217,6 +251,8 @@ const SECTION_ICONS = {
  * controls float over the page, an empty optional line (class ed-opt) shows only while its entry is
  * being edited, and an empty section is not drawn (the editor offers it below the page instead).
  */
+const bulletHtml = b => /^# /.test(b) ? `<li class="r-bullet-heading"><h4>${inline(b.slice(2))}</h4></li>` : `<li>${inline(b)}</li>`;
+
 function editing(on) {
   if (!on) {
     return {
@@ -225,7 +261,7 @@ function editing(on) {
       para: (path, value) => inline(value),
       bullets: (path, text) => {
         const lines = splitLines(text);
-        return lines.length ? `<ul>${lines.map(b => `<li>${inline(b)}</li>`).join('')}</ul>` : '';
+        return lines.length ? `<ul>${lines.map(bulletHtml).join('')}</ul>` : '';
       },
       ctl: () => '', add: () => '', pencil: () => '',
     };
@@ -247,7 +283,7 @@ function editing(on) {
     bullets: (path, text) => {
       const label = 'Achievements, one per line';
       return `<ul class="l-lines${splitLines(text).length ? '' : ' ed-opt'}" contenteditable="true" aria-multiline="true" ${box(label)} data-edit-lines="${esc(path)}" data-placeholder="${label}">${
-        splitLines(text).map(b => `<li>${inline(b)}</li>`).join('') || '<li></li>'}</ul>`; // an empty bullet to type in
+        splitLines(text).map(bulletHtml).join('') || '<li></li>'}</ul>`; // an empty bullet to type in
     },
     /** Move up / move down / remove, for item `i` of a list of `len`. */
     ctl: (list, i, len) => `<span class="ed-ctl" contenteditable="false">${
@@ -267,15 +303,15 @@ const PLAIN = editing(false);
  * @param {string} inner the section's content; an empty section is not drawn
  * @param {{pencil?: string, after?: string}} [tools] editing controls (live preview only)
  */
-function section(title, inner, { pencil = '', after = '', label = '' } = {}) {
+function section(title, inner, { pencil = '', after = '', label = '', glyph = SECTION_ICONS[title] } = {}) {
   if (!inner && !after) return '';
-  const icon = SECTION_ICONS[title] ? `<span class="r-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${SECTION_ICONS[title]}</svg></span>` : '';
+  const icon = glyph ? `<span class="r-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${glyph}</svg></span>` : '';
   return `<section class="r-sec" data-sec="${title.toLowerCase()}"><h3 class="r-h">${icon}<span>${esc(label || title)}</span>${pencil}</h3><div class="r-body">${inner}${after}</div></section>`;
 }
 /** A section whose content is edited in the details panel: a pencil in its heading while editing. */
-function panelSection(E, title, inner, group, path, label = '') {
-  if (!E.on || !inner) return section(title, inner, { label });
-  return section(title, inner, { label, pencil: E.pencil(group, path, `Edit ${(label || title).toLowerCase()}`) });
+function panelSection(E, title, inner, group, path, label = '', glyph = SECTION_ICONS[title]) {
+  if (!E.on || !inner) return section(title, inner, { label, glyph });
+  return section(title, inner, { label, glyph, pencil: E.pencil(group, path, `Edit ${(label || title).toLowerCase()}`) });
 }
 /** The entries of a list section followed by its "+ Add" control; nothing at all for an empty list. */
 const withAdd = (items, E, list, label) => (items ? items + E.add(list, label) : '');
@@ -288,12 +324,12 @@ const photoHtml = p => (validPhoto(p.photo) ? `<img class="r-photo" src="${esc(p
 /** "2019 – Present"; two fields while editing. */
 const period = (E, at, e, sep = ' – ') => (E.on ? `${E.f(`${at}.start`, e.start, 'Start')}${esc(sep)}${E.f(`${at}.end`, e.end, 'End')}` : dates(e.start, e.end, sep));
 
-function experienceHtml(r, E, sep, tasksLabel = '') {
-  const n = r.experience.length;
-  const items = r.experience
+function experienceHtml(r, E, sep, tasksLabel = '', list = 'experience') {
+  const n = (r[list] || []).length;
+  const items = (r[list] || [])
     .map((e, i) => {
-      const at = `experience.${i}`;
-      return `<div class="r-item">${E.ctl('experience', i, n)}
+      const at = `${list}.${i}`;
+      return `<div class="r-item">${E.ctl(list, i, n)}
         <div class="r-row"><strong>${E.on ? E.f(`${at}.role`, e.role, 'Job title') : esc(e.role) || 'Role'}</strong><span class="r-date">${period(E, at, e, sep)}</span></div>
         <div class="r-row r-sub"><span>${E.f(`${at}.company`, e.company, 'Company')}</span><span>${E.f(`${at}.location`, e.location, 'Location')}</span></div>
         ${e.about || E.on ? `<p class="r-about${opt(E, e.about)}">${E.f(`${at}.about`, e.about, 'About the company (optional)')}</p>` : ''}
@@ -302,7 +338,7 @@ function experienceHtml(r, E, sep, tasksLabel = '') {
       </div>`;
     })
     .join('');
-  return withAdd(items, E, 'experience', 'Add position');
+  return withAdd(items, E, list, list === 'experience' ? 'Add position' : 'Add entry');
 }
 
 function educationHtml(r, E, sep) {
@@ -326,7 +362,7 @@ function projectsHtml(r, E) {
     .map((p, i) => {
       const at = `projects.${i}`;
       return `<div class="r-item">${E.ctl('projects', i, n)}<div class="r-row"><strong>${E.f(`${at}.name`, p.name, 'Project name')}</strong><span class="r-date">${E.f(`${at}.link`, p.link, 'Link')}</span></div>
-      ${p.description || E.on ? `<p class="r-p${opt(E, p.description)}">${E.f(`${at}.description`, p.description, 'What it is and what came of it')}</p>` : ''}</div>`;
+      ${p.description || E.on ? `<p class="r-p${opt(E, p.description)}">${E.para(`${at}.description`, p.description, 'What it is and what came of it')}</p>` : ''}</div>`;
     })
     .join('');
   return withAdd(items, E, 'projects', 'Add project');
@@ -347,6 +383,16 @@ function achievementsHtml(r, E) {
 
 const SUMMARY_HINT = 'Summary: who you are, your strongest results, what you want next';
 const summaryHtml = (r, E) => (r.summary || E.on ? `<p class="r-p">${E.para('summary', r.summary, SUMMARY_HINT)}</p>` : '');
+// A grouped skills line is "Category: skills". Plain lists remain supported.
+function skillsGrouped(r) {
+  const lines = (r.skills || '').split('\n').map(s => s.trim()).filter(Boolean);
+  const grouped = lines.some(s => s.includes(':'));
+  const items = grouped ? lines : splitList(r.skills);
+  return items.length ? `<div class="a-skills">${items.map(line => {
+    const at = grouped ? line.indexOf(':') : -1;
+    return `<div class="a-skill">${at > 0 ? `<strong>${esc(line.slice(0, at))}</strong><p>${esc(line.slice(at + 1).trim())}</p>` : esc(line)}</div>`;
+  }).join('')}</div>` : '';
+}
 const skillsInline = r => (splitList(r.skills).length ? `<p class="r-p">${splitList(r.skills).map(esc).join(' · ')}</p>` : '');
 const skillsChips = r => (splitList(r.skills).length ? `<div class="r-chips">${splitList(r.skills).map(s => `<span>${esc(s)}</span>`).join('')}</div>` : '');
 const skillsList = r => (splitList(r.skills).length ? `<ul class="r-plain">${splitList(r.skills).map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : '');
@@ -412,6 +458,10 @@ function header(p, variant, E, summary, theme = {}) {
   const contacts = contactItems(p, full);
   // Contact details and the photo are edited in the details panel.
   const pencil = E.pencil('personal', 'personal.email', 'Edit contact details and photo');
+  if (variant === 'atlas') {
+    return `<header class="a-head"><div class="a-intro">${photo}<div class="r-name">${name}</div>${title}${summary !== undefined && (summary || E.on) ? `<p class="a-summary">${E.para('summary', summary, SUMMARY_HINT)}</p>` : ''}</div>
+      <div class="a-contact">${iconContacts(p, full, ATLAS_CONTACT_ICONS).replace(/(<svg[\s\S]*?<\/svg>)/g, '<span class="a-contact-icon">$1</span>')}${pencil}</div></header>`;
+  }
   if (variant === 'sidebar') return `${photo}<div class="r-name">${name}</div>${title}${pencil}`;
   if (variant === 'banner') {
     const ci = iconContacts(p, full);
@@ -448,7 +498,7 @@ function header(p, variant, E, summary, theme = {}) {
 function pageWrap(doc, inner) {
   const size = pageSize(doc);
   const scale = pageScale(doc);
-  const style = `--accent:${esc(doc.theme.color)};--font:${fontCss(doc.theme.font)};--pw:${size.W}px;--ph:${size.H}px;--sp:${scale.spacing};--mg:${scale.margin}`;
+  const style = `--accent:${esc(doc.theme.color)};--font:${fontCss(doc.theme.font)};--pw:${size.W}px;--ph:${size.H}px;--sp:${scale.spacing};--mg:${scale.margin};--side-width:${Math.min(230, Math.max(140, Number(doc.theme.sidebarWidth) || 175))}pt`;
   const numbered = templateOf(doc.templateId).pageNumbers ? ' data-page-numbers' : '';
   const icons = doc.theme.icons === false ? ' no-icons' : '';
   const variantOf = templateOf(doc.templateId).css; // a variant also wears its base template's styles
@@ -465,19 +515,22 @@ export function renderResume(r, opts = {}) {
   const E = opts.editable ? editing(true) : PLAIN;
   const t = templateOf(r.templateId);
   const label = title => t.labels?.[title] || '';
-  const sec = (title, inner) => section(title, inner, { label: label(title) });
-  const panel = (title, inner, group, path) => panelSection(E, title, inner, group, path, label(title));
+  const glyph = title => t.id === 'atlas' ? ATLAS_ICONS[title] || SECTION_ICONS[title] : SECTION_ICONS[title];
+  const sec = (title, inner) => section(title, inner, { label: label(title), glyph: glyph(title) });
+  const panel = (title, inner, group, path) => panelSection(E, title, inner, group, path, label(title), glyph(title));
   const listStyle = where => where === 'side' || t.entries === 'list';
   // One section, drawn for the column it is in: side columns get lists, the main column the template's style.
   const block = (key, where) => {
     switch (key) {
       case 'summary': return sec('Summary', summaryHtml(r, E));
       case 'experience': return sec('Experience', experienceHtml(r, E, t.dateSep, t.tasksLabel));
+      case 'conferences': return sec('Conferences', experienceHtml(r, E, t.dateSep, '', 'conferences'));
+      case 'volunteering': return sec('Volunteering', experienceHtml(r, E, t.dateSep, '', 'volunteering'));
       case 'education': return sec('Education', educationHtml(r, E, t.dateSep));
       case 'projects': return sec('Projects', projectsHtml(r, E));
       case 'achievements': return sec('Achievements', achievementsHtml(r, E));
       case 'skills': {
-        const inner = where === 'side' ? (t.layout === 'profile' ? skillsChips(r) : skillsList(r)) : t.skills === 'chips' ? skillsChips(r) : skillsInline(r);
+        const inner = t.skills === 'grouped' ? skillsGrouped(r) : where === 'side' ? (t.layout === 'profile' ? skillsChips(r) : skillsList(r)) : t.skills === 'chips' ? skillsChips(r) : skillsInline(r);
         return panel('Skills', inner, 'skills', 'skills');
       }
       case 'certifications':
@@ -508,10 +561,11 @@ export function renderResume(r, opts = {}) {
   }
 
   if (t.layout === 'profile') {
-    return pageWrap(r, `${header(r.personal, t.header, E, summaryHere, r.theme)}<div class="b-body p-cols"><main class="r-main">${mainHtml}</main>${sideHtml ? `<aside class="r-side">${sideHtml}</aside>` : ''}</div>`);
+    return pageWrap(r, `${header(r.personal, t.header, E, summaryHere, r.theme)}<div class="b-body p-cols"><main class="r-main">${mainHtml}</main>${sideHtml ? `<aside class="r-side">${sideHtml}</aside>${E.on && r.templateId === 'signature' ? `<button type="button" class="sidebar-resizer no-print" data-sidebar-resizer role="slider" aria-label="Right column width" aria-orientation="horizontal" aria-valuemin="140" aria-valuemax="230" aria-valuenow="${Math.min(230, Math.max(140, Number(r.theme.sidebarWidth) || 175))}" title="Drag to resize the right column. Arrow keys adjust width."></button>` : ''}` : ''}</div>`);
   }
 
   if (t.header === 'banner') return pageWrap(r, header(r.personal, 'banner', E, undefined, r.theme) + `<div class="b-body">${mainHtml}</div>`);
+  if (t.header === 'atlas') return pageWrap(r, header(r.personal, 'atlas', E, summaryHere, r.theme) + `<main class="r-main">${mainHtml}</main>`);
   if (t.header === 'portrait') return pageWrap(r, header(r.personal, 'portrait', E, summaryHere, r.theme) + `<main class="r-main">${mainHtml}</main>`);
   if (t.header === 'stacked') return pageWrap(r, header(r.personal, 'stacked', E, summaryHere, r.theme) + `<div class="b-body"><main class="r-main">${mainHtml}</main></div>`);
   return pageWrap(r, header(r.personal, t.header, E, undefined, r.theme) + mainHtml);

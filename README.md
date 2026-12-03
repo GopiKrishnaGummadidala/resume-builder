@@ -63,7 +63,7 @@ The AI may only rewrite the headline and summary, reword and reorder each job's 
 
 ## Features
 
-- **CV builder**: 14 templates. Single-column: Banner, Classic, Minimal, Executive, Tech, Timeline, Elegant, Bold, Corporate. Two-column: Profile, Signature, Modern, Studio, Compact. The page is the editor: click any text to change it, add, move and remove entries on the page, and open the complete form or the coach from the tool rail when you want them.
+- **CV builder**: 17 templates. Single-column: Banner, Signature One, Horizon, Atlas, Classic, Minimal, Executive, Tech, Timeline, Elegant, Bold, Corporate. Two-column: Profile, Signature, Modern, Studio, Compact. The page is the editor: click any text to change it, add, move and remove entries on the page, and open the complete form or the coach from the tool rail when you want them.
 - **CV sections**: summary, experience (with an optional line about each company and **bold** in bullets), education, skills, projects, certifications and languages (each with an optional detail and date, written `Name | detail | date`), achievements and interests.
 - **Layout, Fonts, Themes**: content spacing, page margins and page size (A4 or US Letter); 8 fonts; 8 colours or any custom colour.
 - **Photo**: optional profile photo, cropped to a square and shrunk in the browser before it is stored.
@@ -151,3 +151,6 @@ Dockerfile, nginx.conf, docker-compose.yml
 ## Not included
 
 Password reset by email, other sign-in methods (Google and so on), payments, and language-model writing. The coaching features are rule-based and run locally; `draftLetterBody` and `strengthenBullet` are where a model could be plugged in.
+
+
+Atlas is inspired by the supplied two-page IT CV reference: a teal contact card, gold details, three-column skills, and paired awards and certificates. For grouped skills, enter one category per line (`Cloud Platforms: AWS, Azure`). Conferences & Courses and Volunteer Experience are editable sections that survive switching templates. Page count depends on your content; use Layout → Fit on 2 pages when needed.

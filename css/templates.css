@@ -252,7 +252,7 @@
 
 /* Columns */
 .tpl-signature .b-body { padding: 0; }
-.tpl-signature .p-cols { display: grid; grid-template-columns: 1fr 175pt; gap: 12pt; margin-top: 12pt; align-items: start; }
+.tpl-signature .p-cols { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-width, 175pt); gap: 12pt; margin-top: 12pt; align-items: start; }
 .tpl-signature .p-cols > .r-main:only-child { grid-column: 1 / -1; }
 .tpl-signature .r-main { padding: 6pt 0 0 11pt; }
 .tpl-signature .r-main .r-sec:first-child, .tpl-signature .r-side .r-sec:first-child { margin-top: 0; }
@@ -539,3 +539,86 @@ ul.l-lines > li:only-child:empty::before { content: 'Achievement: what you did a
 .l-body p, .l-banner p, .l-edit p, .l-edit > div, .l-letter-list li { white-space: pre-wrap; tab-size: 4; }
 .l-letter-list { padding-left: 1.6em; margin: 0 0 12px; }
 .l-letter-list li { margin: 0 0 3px; }
+
+.tpl-signature .p-cols { position: relative; }
+.sidebar-resizer { position: absolute; top: 0; bottom: 0; left: calc(100% - var(--side-width, 175pt) - 6pt); transform: translateX(-50%); width: 10px; border: 0; padding: 0; background: transparent; cursor: col-resize; touch-action: none; z-index: 5; }
+.sidebar-resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; background: var(--accent); opacity: .3; }
+.sidebar-resizer:hover::after, .sidebar-resizer:focus-visible::after, .sidebar-resizer.is-dragging::after { opacity: 1; width: 3px; }
+.sidebar-resizer:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Atlas — reference-inspired IT CV with teal contact card and warm gold details. */
+.tpl-atlas { --a-teal: #488f98; --a-gold: #9c7534; --a-light: #d0e3e5; --a-sand: #e4d9c8; padding: calc(20px * var(--mg)) calc(27px * var(--mg)) 32px; color: #141414; font-size: 9.4pt; line-height: calc(1.34 + (var(--sp) - 1) * .25); }
+.tpl-atlas .a-head { display: grid; grid-template-columns: minmax(0, 1fr) 34%; gap: 25px; align-items: start; margin-bottom: 20px; }
+.tpl-atlas .a-intro { padding-top: 15px; }
+.tpl-atlas .r-name { color: var(--a-teal); font-size: 22pt; font-weight: 600; }
+.tpl-atlas .r-title { color: var(--a-gold); font-size: 13pt; font-weight: 400; margin: 3px 0 7px; }
+.tpl-atlas .a-summary { font-size: 9.5pt; line-height: 1.34; }
+.tpl-atlas .a-contact { position: relative; background: var(--a-teal); color: #fff; padding: 16px 14px; border-radius: 7px; display: grid; gap: 12px; min-height: 145px; }
+.tpl-atlas .a-contact .b-ci { display: flex; align-items: center; gap: 7px; color: #fff; font-size: 8.5pt; text-decoration: none; text-transform: none; overflow-wrap: anywhere; min-width: 0; }
+.tpl-atlas .a-contact .b-ci svg { display: block; width: 21px; height: 23px; flex-shrink: 0; padding: 3px; border-radius: 5px; background: white; color: var(--a-gold); }
+.tpl-atlas .r-photo { float: right; width: 62px; height: 62px; margin: 0 10px 6px; border-color: var(--a-teal); }
+.tpl-atlas .r-sec { margin-top: calc(22px * var(--sp)); }
+.tpl-atlas .r-h { display: flex; align-items: center; gap: 7px; color: var(--a-teal); letter-spacing: 0; font-size: 12pt; font-weight: 600; margin: 0 0 14px; line-height: 27px; }
+.tpl-atlas .r-h::after { content: ''; flex: 1; height: 4px; border-radius: 3px; margin-left: 12px; background: linear-gradient(to right, var(--a-light) 0% 32%, transparent 32% 33%, var(--a-sand) 33% 65%, transparent 65% 66%, var(--a-light) 66%); }
+.tpl-atlas .r-ico { position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 27px; height: 27px; padding: 5px; border-radius: 6px; background: var(--a-teal); color: white; box-shadow: -4px 0 white, -7px 0 #b59964, -10px 0 white, -13px 0 #d5c7aa; margin-left: 8px; }
+.tpl-atlas .r-ico svg { stroke-width: 1.45; }
+.tpl-atlas .a-skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 22px; }
+.tpl-atlas .a-skill { min-width: 0; font-size: 8.6pt; line-height: 1.38; overflow-wrap: anywhere; }
+.tpl-atlas .a-skill strong { display: block; font-size: 9.6pt; font-weight: 600; margin-bottom: 2px; }
+.tpl-atlas .r-item { margin-bottom: calc(15px * var(--sp)); }
+.tpl-atlas .r-item .r-row { display: contents; }
+.tpl-atlas .r-item { display: grid; grid-template-areas: 'title' 'company' 'date' 'about' 'bullets'; }
+.tpl-atlas .r-row > strong { grid-area: title; font-weight: 600; font-size: 10.5pt; line-height: 1.35; }
+.tpl-atlas .r-sub { font-style: normal; color: #222; font-size: 10pt; }
+.tpl-atlas .r-sub > span:first-child { grid-area: company; }
+.tpl-atlas .r-sub > span:last-child { grid-area: date; justify-self: start; margin-left: 140px; font-size: 9pt; }
+.tpl-atlas .r-date { grid-area: date; font-size: 9pt; color: #222; white-space: normal; }
+.tpl-atlas .r-about, .tpl-atlas .r-p { grid-area: about; color: #777; font-style: italic; font-size: 9pt; }
+.tpl-atlas .r-item > ul { grid-area: bullets; padding-left: 11px; margin-top: 6px; list-style-type: square; }
+.tpl-atlas li::marker { color: var(--a-gold); }
+.tpl-atlas .r-item li { margin: 1px 0; }
+.tpl-atlas [data-sec="achievements"] > .r-body, .tpl-atlas [data-sec="certifications"] .r-entries, .tpl-atlas [data-sec="conferences"] > .r-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; }
+.tpl-atlas .r-entries { padding: 0; margin: 0; }
+.tpl-atlas .r-entries li { display: flex; flex-direction: column; margin: 0 0 8px; min-width: 0; }
+.tpl-atlas .r-e-t { font-weight: 600; font-size: 10.5pt; }
+.tpl-atlas .r-e-s { font-size: 9pt; }
+.tpl-atlas .r-e-d { font-size: 9pt; }
+.tpl-atlas [data-sec="languages"] .r-entries { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.tpl-atlas [data-sec="languages"] .r-e-s { font-style: italic; font-size: 8.3pt; color: var(--a-gold); }
+.tpl-atlas [data-sec="projects"] .r-p { color: #222; font-style: normal; }
+.tpl-atlas .page-no { color: #777; font-size: 8pt; right: 20px; }
+.tpl-atlas .ed-add { grid-column: 1 / -1; }
+.tpl-atlas .l-body { margin-top: 22px; }
+
+.tpl-atlas .a-contact > .ed-pencil { position: absolute; bottom: 5px; right: 5px; margin: 0; }
+
+.tpl-atlas .a-contact-icon { display: inline-flex; background: #fff; border-radius: 5px; flex-shrink: 0; }
+
+.r-item li.r-bullet-heading { list-style: none; margin: 7px 0 3px; }
+.r-bullet-heading h4 { margin: 0; font: inherit; font-weight: 600; }
+.tpl-atlas .r-bullet-heading h4 { color: var(--a-teal); }
+.r-item .r-p .l-lines { white-space: pre-line; }
+.tpl-atlas [data-sec="projects"] .r-p { white-space: pre-line; }
+
+/* Explicit gold tabs, rather than shadows that disappear in canvas/PDF rendering. */
+.tpl-atlas .r-ico { box-shadow: none; }
+.tpl-atlas .r-ico::before { content: ''; position: absolute; left: -10px; top: 3px; bottom: 3px; width: 8px; border-radius: 4px 0 0 4px; background: linear-gradient(to right, #d5c7aa 0 38%, transparent 38% 62%, #b59964 62%); }
+.no-icons .a-contact-icon { display: none; }
+
+/* One tile size and optical weight for all Atlas contact symbols. */
+.tpl-atlas .a-contact-icon { width: 24px; height: 25px; padding: 2px; align-items: center; justify-content: center; border-radius: 5px; }
+.tpl-atlas .a-contact .b-ci { gap: 9px; font-size: 9pt; }
+.tpl-atlas .a-contact .b-ci svg { width: 20px; height: 21px; padding: 0; border-radius: 0; background: transparent; color: var(--a-gold); fill: none; stroke: currentColor; stroke-width: 1.45; stroke-linecap: round; stroke-linejoin: round; }
+.tpl-atlas .a-contact .b-ci svg.fill { fill: currentColor; stroke: none; }
+
+/* Reference badge: staggered, rounded gold tabs behind a teal rounded square. */
+.tpl-atlas .r-ico { border-radius: 6px; }
+.tpl-atlas .r-ico::before, .tpl-atlas .r-ico::after { content: ''; position: absolute; width: 4px; border-radius: 5px 0 0 5px; }
+.tpl-atlas .r-ico::before { left: -11px; top: 5px; bottom: 5px; background: #d5c7aa; }
+.tpl-atlas .r-ico::after { left: -6px; top: 2px; bottom: 2px; background: #b59964; }
+.tpl-atlas .r-ico svg { stroke-width: 1.35; }
+
+/* Rounded left edges on the backing tabs; stronger white linework at CV reading size. */
+.tpl-atlas .r-ico { border-radius: 6.5px; padding: 4px; }
+.tpl-atlas .r-ico::before, .tpl-atlas .r-ico::after { border-radius: 4px 0 0 4px / 6px 0 0 6px; }
+.tpl-atlas .r-ico svg { stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }

@@ -303,7 +303,7 @@ const isHeading = str => {
   return !!clean && clean.length < 40 && HEADINGS.some(([, re]) => re.test(clean));
 };
 
-const BULLET = /^[•\-*▪◦●■‣]\s+/;
+const BULLET = /^[•\-*▪◦●■‣\u007f]\s+/;
 const MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\\.?,?';
 const DATE = `(?:${MONTH}\\s*)?(?:19|20)\\d{2}`;
 const DATE_RANGE = new RegExp(`(${DATE})\\s*(?:-|–|—|\\bto\\b)\\s*(${DATE}|present|current|now|today)`, 'i');
@@ -339,7 +339,10 @@ function toBullets(lines) {
   const text = body.filter(Boolean);
   if (!text.length) return '';
   if (text.some(l => BULLET.test(l))) {
-    return chunks(text, l => BULLET.test(l)).map(c => joinLines(c.map(l => l.replace(BULLET, '')))).join('\n');
+    const subheading = l => allBold(l) && plain(l).length < 100 && !sentenceEnd(l) && !BULLET.test(l);
+    return chunks(text, l => BULLET.test(l) || subheading(l)).map(c => subheading(c[0])
+      ? `# ${plain(c[0])}` + (c.length > 1 ? `\n${joinLines(c.slice(1))}` : '')
+      : joinLines(c.map(l => l.replace(BULLET, '')))).join('\n');
   }
   const paras = paragraphs(body);
   if (paras.length > 1) return paras.map(joinLines).join('\n');
@@ -369,7 +372,7 @@ const newExp = () => ({ id: uid(), role: '', company: '', location: '', about: '
 
 /** Jobs anchored on their date lines: the lines above a date are the role and employer, the lines below are bullets. */
 function parseExperience(lines) {
-  const isDateLine = l => { const d = parseDates(l); return !!d && d.rest.length < 60; };
+  const isDateLine = l => { const d = parseDates(l); return !!d && (d.rest.length < 60 || /\|/.test(d.rest)); };
   const dateIdx = lines.map((l, i) => (isDateLine(l) ? i : -1)).filter(i => i >= 0);
   if (!dateIdx.length) return parseExperienceLoose(lines);
   const bold = lines.some(allBold);
@@ -426,7 +429,8 @@ function parseExperience(lines) {
       e.location = dates.rest;
     } else {
       // "Engineer, Acme Corp  2019 – 2021" on one line
-      [e.role = '', e.company = ''] = dates.rest.split(/\s+[|@—–-]\s+|\s+at\s+|,\s+/).map(s => s.trim());
+      const parts = dates.rest.includes('|') ? dates.rest.split(/\s*\|\s*/) : dates.rest.split(/\s+[@—–-]\s+|\s+at\s+|,\s+/);
+      [e.role = '', e.company = ''] = parts.map(s => s.trim());
     }
     e.bullets = toBullets(lines.slice(body, n + 1 < dateIdx.length ? starts[n + 1] : lines.length));
     return e;
@@ -460,6 +464,17 @@ function parseEducation(lines) {
   return groups.map(g => {
     const ed = { id: uid(), degree: '', school: '', location: '', start: '', end: '', details: '' };
     g.forEach(raw => {
+      const pipe = plain(raw).split(/\s*\|\s*/);
+      if (pipe.length >= 2 && pipe.some(p => DATE_RANGE.test(p) || DATE_ONLY.test(p))) {
+        ed.degree ||= pipe[0]; ed.school ||= pipe[1];
+        for (const part of pipe.slice(2)) {
+          const range = parseDates(part);
+          if (range) { ed.start = range.start; ed.end = range.end; if (range.rest) ed.location = range.rest; }
+          else if (DATE_ONLY.test(part)) ed.end = part;
+          else ed.details += (ed.details ? ' ' : '') + part;
+        }
+        return;
+      }
       const [main, right] = sides(raw);
       for (const part of [main, right]) {
         if (!part) continue;
@@ -590,6 +605,14 @@ function parseHeader(lines, text, r) {
   const summary = wordAt.slice(at + (hasTitle ? 2 : 1)).map(i => raw[i]);
   if (summary.length) r.summary = joinLines(summary); // bold phrases in the summary are kept
 
+  const headlineLine = lines.find(l => plain(l).startsWith(r.personal.title + ' |') && !/@/.test(l));
+  if (r.personal.title && headlineLine) r.personal.title = plain(headlineLine);
+  const contactLine = lines.find(l => /@/.test(l) && /\|/.test(l));
+  if (contactLine) {
+    const country = plain(contactLine).split(/\s*\|\s*/).find(p => /^[\p{L} .'-]{2,50}$/u.test(p));
+    if (country) r.personal.location = country;
+  }
+
   // Contact details. A "City, Country" part is the location; bare handles (shown next to an icon,
   // without the site's name) are taken as LinkedIn (lower case with hyphens) or GitHub.
   const tokens = parts.filter(isContact);
@@ -629,9 +652,21 @@ export function parseResumeText(text) {
   if (buckets.summary) r.summary = joinLines(buckets.summary.filter(Boolean)); // bold is kept
   if (buckets.experience) r.experience = parseExperience(buckets.experience).filter(e => e.role || e.company || e.bullets);
   if (buckets.education) r.education = parseEducation(buckets.education);
-  if (buckets.skills) r.skills = [...new Set(listItems(buckets.skills))].join(', ');
+  if (buckets.skills) {
+    const lines = buckets.skills.filter(Boolean);
+    const grouped = lines.filter(l => /^[^:]{2,60}:/.test(plain(l)));
+    r.skills = grouped.length >= 2 ? chunks(lines, l => /^[^:]{2,60}:/.test(plain(l))).map(g => joinLines(g.map(plain))).join('\n') : [...new Set(listItems(lines))].join(', ');
+  }
   if (buckets.projects) {
-    r.projects = buckets.projects.filter(l => l && !BULLET.test(l)).slice(0, 8).map(l => ({ id: uid(), name: plain(l), link: '', description: '' }));
+    const text = buckets.projects.filter(Boolean);
+    const title = l => !BULLET.test(l) && (allBold(l) || /^\*\*.+?\*\*\s*\|/.test(l));
+    const groups = text.some(title) ? chunks(text, title) : chunks(text, (l, cur) => !BULLET.test(l) && cur.some(b => BULLET.test(b)) && !sentenceEnd(l) && plain(l).length < 100);
+    r.projects = groups.filter(g => g.length).map(g => {
+      const [name, ...extra] = plain(g[0]).split(/\s*\|\s*/);
+      const url = extra.find(s => /^(?:https?:\/\/)?[\w-]+\.[\w.-]+\//.test(s)) || '';
+      const context = extra.filter(s => s !== url).join(' | ');
+      return { id: uid(), name, link: url, description: [context, toBullets(g.slice(1)).split('\n').filter(Boolean).map(b => `• ${b}`).join('\n')].filter(Boolean).join('\n') };
+    });
   }
   if (buckets.certifications) r.certifications = parseDatedEntries(buckets.certifications.map(l => l.replace(BULLET, ''))).map(entryLine).join('\n');
   if (buckets.languages) r.languages = parseLanguages(buckets.languages);

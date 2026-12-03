@@ -98,12 +98,17 @@ function resumeForm(r) {
       ${field('Title', `achievements.${i}.title`, r)}
       ${field('Date', `achievements.${i}.date`, r, { ph: 'Mar 2023' })}
       ${field('What you did and the result', `achievements.${i}.description`, r, { textarea: true, rows: 3, full: true })}`)).join('');
+  const additional = (key, label) => {
+    const items = (r[key] || []).map((e, i) => listItem(r, key, i, e.role || `Entry ${i + 1}`, ['role', 'company', 'location', 'start', 'end'].map(k => field(({ role: 'Title', company: 'Organisation', location: 'Location', start: 'Start', end: 'End' })[k], `${key}.${i}.${k}`, r)).join('') + field('Details, one bullet per line', `${key}.${i}.bullets`, r, { textarea: true, full: true }))).join('');
+    return group(label, key, `${items}<button class="btn btn-dashed" data-act="add-item" data-list="${key}">+ Add entry</button>`, !!r[key]?.length);
+  };
   return [
+    additional('conferences', 'Conferences & courses'), additional('volunteering', 'Volunteer experience'),
     group('Personal details', 'personal', personalFields(r)),
     group('Professional summary', 'summary', field('Summary', 'summary', r, { textarea: true, rows: 4, full: true, ph: '2–4 sentences: who you are, your strongest results, what you want next.' })),
     group('Work experience', 'experience', `${exp}<button class="btn btn-dashed" data-act="add-item" data-list="experience">+ Add position</button>`),
     group('Education', 'education', `${edu}<button class="btn btn-dashed" data-act="add-item" data-list="education">+ Add education</button>`),
-    group('Skills', 'skills', field('Skills (comma separated)', 'skills', r, { textarea: true, rows: 3, full: true, ph: 'Figma, SQL, Stakeholder management…' })),
+    group('Skills', 'skills', field('Skills (comma separated)', 'skills', r, { textarea: true, rows: 3, full: true, ph: 'Figma, SQL, Stakeholder management…', hint: 'Atlas supports grouped skills: one line per category, e.g. Cloud Platforms: AWS, Azure' })),
     group('Projects', 'projects', `${proj}<button class="btn btn-dashed" data-act="add-item" data-list="projects">+ Add project</button>`, r.projects.length > 0),
     group('Certifications & languages', 'extra', `<div class="grid2">
       ${field('Certifications (one per line)', 'certifications', r, { textarea: true, rows: 3, full: true, ph: 'Solutions Associate | Microsoft | Feb 2019', hint: 'Name | issuer | date. The issuer and date are optional.' })}
@@ -161,6 +166,7 @@ function coachPanel(doc) {
 
 /** Layout, Fonts and Themes menus. Each is a <details> so it opens and closes without script. */
 const SECTION_NAMES = {
+  conferences: 'Conferences & courses', volunteering: 'Volunteer experience',
   summary: 'Summary', experience: 'Work experience', projects: 'Projects', education: 'Education', skills: 'Skills',
   certifications: 'Certificates', languages: 'Languages', achievements: 'Achievements', interests: 'Interests',
 };
@@ -229,7 +235,7 @@ function toolbarMenus(doc) {
 /** Sections with nothing in them yet, offered below the page (an empty section is not drawn on it). */
 function addSections(doc) {
   if (doc.type === 'cover') return '';
-  const lists = [['experience', 'Experience'], ['education', 'Education'], ['projects', 'Projects'], ['achievements', 'Achievements']]
+  const lists = [['experience', 'Experience'], ['education', 'Education'], ['projects', 'Projects'], ['achievements', 'Achievements'], ['conferences', 'Conferences & courses'], ['volunteering', 'Volunteer experience']]
     .filter(([key]) => !doc[key]?.length)
     .map(([key, label]) => `<button type="button" class="btn btn-sm btn-ghost" data-act="add-item" data-list="${key}">+ ${label}</button>`);
   const panels = [['skills', 'skills', 'Skills'], ['extra', 'certifications', 'Certifications'], ['extra', 'languages', 'Languages'], ['interests', 'interests', 'Interests']]
@@ -375,6 +381,48 @@ export function mountEditor() {
 
   const save = () => { store.touch(doc); recordSoon(); }; // debounced write; flushed when the page is hidden
   const commit = () => { store.update(doc); recordNow(); }; // write now
+  // Capture on the stable preview container; pagination may change the divider's height.
+  let columnDrag = null;
+  live.addEventListener('pointerdown', e => {
+    const handle = e.target.closest('[data-sidebar-resizer]');
+    if (!handle || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    const page = $('.page', live);
+    columnDrag = { id: e.pointerId, x: e.clientX, width: doc.theme.sidebarWidth || 175,
+      scale: page.getBoundingClientRect().width / page.offsetWidth };
+    handle.classList.add('is-dragging');
+    live.setPointerCapture(e.pointerId);
+  });
+  live.addEventListener('pointermove', e => {
+    if (!columnDrag || columnDrag.id !== e.pointerId) return;
+    const width = Math.round(Math.min(230, Math.max(140, columnDrag.width - (e.clientX - columnDrag.x) / columnDrag.scale * 0.75)));
+    doc.theme.sidebarWidth = width;
+    const page = $('.page', live);
+    page.style.setProperty('--side-width', `${width}pt`);
+    $('[data-sidebar-resizer]', live).setAttribute('aria-valuenow', width);
+    paginate(page, pageSize(doc).H);
+    fitPages(root);
+  });
+  const endColumnDrag = e => {
+    if (!columnDrag || columnDrag.id !== e.pointerId) return;
+    if (e.type === 'pointercancel') doc.theme.sidebarWidth = columnDrag.width;
+    columnDrag = null;
+    if (live.hasPointerCapture(e.pointerId)) live.releasePointerCapture(e.pointerId);
+    refresh();
+    commit();
+    $('[data-sidebar-resizer]', live)?.focus();
+  };
+  live.addEventListener('pointerup', endColumnDrag);
+  live.addEventListener('pointercancel', endColumnDrag);
+  live.addEventListener('keydown', e => {
+    if (!e.target.matches('[data-sidebar-resizer]') || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const value = doc.theme.sidebarWidth || 175;
+    doc.theme.sidebarWidth = e.key === 'Home' ? 140 : e.key === 'End' ? 230
+      : Math.min(230, Math.max(140, value + (e.key === 'ArrowLeft' ? 5 : -5)));
+    refresh(); commit();
+    $('[data-sidebar-resizer]', live)?.focus();
+  });
   const rerenderForm = () => {
     const open = new Set($$('.group[open]', root).map(g => g.dataset.group));
     $('.ed-form', root).innerHTML = doc.type === 'cover' ? letterForm(doc) : resumeForm(doc);
@@ -729,7 +777,7 @@ export function mountEditor() {
     else if (act === 'color' || act === 'font' || act === 'layout-reset') {
       if (act === 'color') doc.theme.color = b.dataset.color;
       else if (act === 'font') doc.theme.font = b.dataset.font;
-      else Object.assign(doc.theme, { spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', icons: true, fullLinks: true, profileHeading: true });
+      else Object.assign(doc.theme, { spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', sidebarWidth: 175, icons: true, fullLinks: true, profileHeading: true });
       syncToolbar();
       refresh();
       commit();
@@ -745,9 +793,11 @@ export function mountEditor() {
         achievements: { title: '', date: '', description: '' },
         education: { degree: '', school: '', location: '', start: '', end: '', details: '' },
         projects: { name: '', link: '', description: '' },
+        conferences: { role: '', company: '', location: '', about: '', start: '', end: '', bullets: '' },
+        volunteering: { role: '', company: '', location: '', about: '', start: '', end: '', bullets: '' },
       }[list];
       const fromPage = live.contains(b) || !!b.closest('.add-sections'); // checked before the page is redrawn
-      doc[list].push({ id: uid(), ...blank });
+      (doc[list] ||= []).push({ id: uid(), ...blank });
       rerenderForm();
       // Added from the page: start typing in the new entry straight away.
       if (fromPage) $(`[data-edit-field^="${list}.${doc[list].length - 1}."]`, live)?.focus();

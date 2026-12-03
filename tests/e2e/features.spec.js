@@ -448,3 +448,74 @@ test('Documents tag dropdown switches between tagged CV groups and all documents
   await filter.selectOption('');
   await expect(page.locator('.doc-card')).toHaveCount(4);
 });
+
+
+test('Signature sidebar can be dragged, saved, undone and rendered without a divider', async ({ page }) => {
+  await loadSamples(page);
+  const id = await page.evaluate(async () => {
+    const { store } = await import('/js/store.js');
+    const cv = store.docs.find(d => d.type !== 'cover'); cv.templateId = 'signature'; store.update(cv); return cv.id;
+  });
+  await page.goto(`/#edit-${id}`);
+  const handle = page.getByRole('slider', { name: 'Right column width' });
+  await expect(handle).toBeVisible();
+  const rect = await handle.boundingBox();
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + 30);
+  await page.mouse.down(); await page.mouse.move(rect.x - 40, rect.y + 30, { steps: 6 }); await page.mouse.up();
+  const width = await handle.getAttribute('aria-valuenow');
+  expect(Number(width)).toBeGreaterThan(175);
+  await page.reload();
+  await expect(handle).toHaveAttribute('aria-valuenow', width);
+  await handle.focus(); await page.keyboard.press('ArrowRight');
+  await expect(handle).toHaveAttribute('aria-valuenow', String(Number(width) - 5));
+  await page.locator('[data-act="undo"]').click();
+  await expect(handle).toHaveAttribute('aria-valuenow', width);
+  const printed = await page.evaluate(async id => {
+    const { renderDoc } = await import('/js/templates.js');
+    const { store } = await import('/js/store.js');
+    return renderDoc(store.get(id));
+  }, id);
+  expect(printed).toContain(`--side-width:${width}pt`);
+  expect(printed).not.toContain('data-sidebar-resizer');
+});
+
+
+test('Atlas renders grouped skills, courses and volunteering and preserves them across templates', async ({ page }) => {
+  const id = await page.evaluate(async () => {
+    const { sampleResume } = await import('/js/data.js');
+    const { store } = await import('/js/store.js');
+    const cv = sampleResume('atlas');
+    cv.skills = 'Cloud Platforms: AWS, Azure\nAutomation: Terraform, Python, Bash\nCompute: Linux, Windows Server, VMware\nNetworking: VPN, DNS, IAM\nMonitoring: Grafana, CloudWatch\nData Protection: Backup, Disaster Recovery';
+    cv.conferences = [{ id: 'courseabc', role: 'Cloud Engineering Community Day', company: 'Engineering Network', location: 'Berlin', start: '2024', end: '', about: '', bullets: 'Presented practical automation patterns.' }];
+    cv.volunteering = [{ id: 'volunteerabc', role: 'Career mentor', company: 'Community Network', location: '', start: '2022', end: 'Present', about: '', bullets: 'Mentored engineers entering cloud infrastructure roles.' }];
+    store.add(cv); return cv.id;
+  });
+  await page.goto(`/#edit-${id}`);
+  await expect(page.locator('.tpl-atlas .a-contact')).toBeVisible();
+  await expect(page.locator('.a-skill')).toHaveCount(6);
+  await expect(page.locator('[data-sec="conferences"]')).toContainText('Cloud Engineering Community Day');
+  await expect(page.locator('[data-sec="volunteering"]')).toContainText('Career mentor');
+  await page.locator('.title-input').click();
+  const stats = await page.evaluate(async id => {
+    const { normalizeDoc } = await import('/js/data.js');
+    const { renderDoc } = await import('/js/templates.js');
+    const { store } = await import('/js/store.js');
+    const cv = normalizeDoc(store.get(id));
+    return { courses: cv.conferences.length, volunteers: cv.volunteering.length, classic: renderDoc({ ...cv, templateId: 'classic' }) };
+  }, id);
+  expect(stats.courses).toBe(1); expect(stats.volunteers).toBe(1);
+  expect(stats.classic).toContain('Career mentor');
+  expect(stats.classic).toContain('Cloud Engineering Community Day');
+  const pdf = await page.evaluate(async id => {
+    const { buildPdf } = await import('/js/pdf-export.js');
+    const { fileToText } = await import('/js/importer.js');
+    const { store } = await import('/js/store.js');
+    const out = await buildPdf(store.get(id), document.querySelector('#print-area'));
+    const text = await fileToText(new File([out.blob], 'atlas.pdf', { type: 'application/pdf' }));
+    return { mode: out.text, pages: out.pages, text };
+  }, id);
+  expect(pdf.mode).toBe('text');
+  expect(pdf.pages).toBeLessThanOrEqual(2);
+  expect(pdf.text).toContain('Career mentor');
+  expect(pdf.text).toContain('Cloud Engineering Community Day');
+});

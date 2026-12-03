@@ -17,7 +17,7 @@ export const FONTS = [
 
 /** Template ids the model accepts. templates.js renders exactly these (enforced by a unit test). */
 export const TEMPLATE_IDS = [
-  'banner', 'profile', 'signature', 'signature-one', 'horizon', 'classic', 'minimal', 'executive', 'tech', 'timeline', 'elegant', 'bold', 'corporate',
+  'banner', 'profile', 'signature', 'signature-one', 'horizon', 'atlas', 'classic', 'minimal', 'executive', 'tech', 'timeline', 'elegant', 'bold', 'corporate',
   'modern', 'studio', 'compact',
 ];
 export const DEFAULT_TEMPLATE = 'banner';
@@ -32,7 +32,7 @@ export const SPACING_STEPS = Object.freeze([0.6, 0.8, 1, 1.2, 1.4, 1.7, 2]);
 export const MARGIN_STEPS = Object.freeze([0.5, 0.7, 0.85, 1, 1.2, 1.4]);
 export const DEFAULT_SPACING = 3; // 1-based step: multiplier 1
 export const DEFAULT_MARGIN = 4;  // 1-based step: multiplier 1
-export const DEFAULT_THEME = () => ({ color: THEME_COLORS[0], font: 'hind', spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', icons: true, fullLinks: true, profileHeading: true });
+export const DEFAULT_THEME = () => ({ color: THEME_COLORS[0], font: 'hind', spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', sidebarWidth: 175, icons: true, fullLinks: true, profileHeading: true });
 
 /** Size of a document's page; unknown or missing sizes fall back to A4. */
 export const pageSize = doc => (Object.hasOwn(PAGE_SIZES, doc?.theme?.size ?? '') ? PAGE_SIZES[doc.theme.size] : PAGE_SIZES.a4);
@@ -82,6 +82,8 @@ export function blankResume(templateId = DEFAULT_TEMPLATE) {
     education: [],
     skills: '',
     projects: [],
+    conferences: [],
+    volunteering: [],
     certifications: '',
     languages: '',
     achievements: [],
@@ -251,6 +253,12 @@ export function resumeToText(r) {
     lines.push('', 'ACHIEVEMENTS');
     r.achievements.forEach(a => lines.push(`${a.title}${a.date ? ` (${a.date})` : ''} — ${a.description || ''}`));
   }
+  for (const key of ['conferences', 'volunteering']) {
+    if (r[key]?.length) {
+      lines.push('', key === 'conferences' ? 'CONFERENCES & COURSES' : 'VOLUNTEER EXPERIENCE');
+      for (const e of r[key]) lines.push(`${e.role} — ${e.company} (${e.start} – ${e.end})`, ...splitLines(e.bullets).map(b => b.replace(/\*\*/g, '')));
+    }
+  }
   if (r.interests) lines.push('', 'INTERESTS', r.interests);
   return lines.join('\n');
 }
@@ -322,7 +330,7 @@ export function cleanTags(v) {
 }
 
 /** CV sections the owner can reorder and, in two-column templates, move between the columns. */
-export const SECTION_KEYS = Object.freeze(['summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'languages', 'achievements', 'interests']);
+export const SECTION_KEYS = Object.freeze(['summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'languages', 'achievements', 'interests', 'conferences', 'volunteering']);
 
 /**
  * A CV's own section arrangement, or undefined to follow the template. order: section keys in the
@@ -355,6 +363,7 @@ export function normalizeDoc(raw) {
       spacing: step(theme.spacing, SPACING_STEPS, DEFAULT_SPACING),
       margin: step(theme.margin, MARGIN_STEPS, DEFAULT_MARGIN),
       size: Object.hasOwn(PAGE_SIZES, theme.size) ? theme.size : 'a4',
+      sidebarWidth: typeof theme.sidebarWidth === 'number' && Number.isFinite(theme.sidebarWidth) ? Math.min(230, Math.max(140, theme.sidebarWidth)) : 175,
       icons: theme.icons !== false, // shown unless turned off
       fullLinks: theme.fullLinks !== false, // LinkedIn/GitHub as full addresses unless turned off
       profileHeading: theme.profileHeading !== false, // "Profile" over a summary in the header
@@ -379,6 +388,8 @@ export function normalizeDoc(raw) {
     education: list(raw.education, ['degree', 'school', 'location', 'start', 'end'], ['details']),
     skills: str(raw.skills, LIMITS.long),
     projects: list(raw.projects, ['name', 'link'], ['description']),
+    conferences: list(raw.conferences, ['role', 'company', 'location', 'about', 'start', 'end'], ['bullets']),
+    volunteering: list(raw.volunteering, ['role', 'company', 'location', 'about', 'start', 'end'], ['bullets']),
     certifications: str(raw.certifications, LIMITS.long),
     languages: str(raw.languages, LIMITS.long),
     achievements: list(raw.achievements, ['title', 'date'], ['description']),

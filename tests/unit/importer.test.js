@@ -234,3 +234,51 @@ describe('headings and side-by-side languages', () => {
     assert.equal(r.languages, 'English | Native\nGerman | Full professional proficiency\nFrench | Elementary');
   });
 });
+
+
+describe('pipe-separated support CVs and grouped skills', () => {
+  const source = `**ALEX MORGAN**
+**Reliability Engineer | Application Support**
++1-555-010-9988 | alex@example.com | Canada
+**TECHNICAL SKILLS**
+**Cloud:** AWS, Azure
+**Operations:** Linux, batch jobs
+**WORK EXPERIENCE**
+**Software Engineer, Production Support | Northwind** | Jan 2022 – Present
+**Incident Response**
+• Restored service using logs and monitoring.
+**Automation and Reporting**
+• Automated release reporting.
+**PROJECTS**
+**Release Tracker** | Python, SQL
+• Recorded deployment
+history for support teams.
+• Validated duplicate records.
+**Alert Automation** | Teams
+• Routed alerts to the on-call team.
+**EDUCATION**
+**B.Sc. Computer Science** | Example University, Online Programme | 2018 – 2022`;
+  test('keeps grouped skills, complete headline, role, employer and education apart', () => {
+    const cv = parseResumeText(source);
+    assert.equal(cv.personal.title, 'Reliability Engineer | Application Support');
+    assert.equal(cv.personal.location, 'Canada');
+    assert.equal(cv.skills, 'Cloud: AWS, Azure\nOperations: Linux, batch jobs');
+    assert.equal(cv.experience.length, 1);
+    assert.equal(cv.experience[0].role, 'Software Engineer, Production Support');
+    assert.equal(cv.experience[0].company, 'Northwind');
+    assert.equal(cv.education[0].degree, 'B.Sc. Computer Science');
+    assert.equal(cv.education[0].school, 'Example University, Online Programme');
+    assert.equal(cv.education[0].start, '2018');
+    assert.equal(cv.education[0].end, '2022');
+  });
+  test('keeps responsibility subheadings and complete project bullets', () => {
+    const cv = parseResumeText(source);
+    assert.equal(cv.experience[0].bullets, '# Incident Response\nRestored service using logs and monitoring.\n# Automation and Reporting\nAutomated release reporting.');
+    assert.equal(cv.projects.length, 2);
+    assert.equal(cv.projects[0].name, 'Release Tracker');
+    assert.ok(cv.projects[0].description.includes('Python, SQL'));
+    assert.ok(cv.projects[0].description.includes('Recorded deployment history for support teams.'));
+    assert.ok(cv.projects[0].description.includes('Validated duplicate records.'));
+    assert.ok(cv.projects[1].description.includes('Routed alerts to the on-call team.'));
+  });
+});

@@ -150,7 +150,7 @@ export function editableHeading(el) {
  */
 export function editableToLines(el) {
   return collectBlocks(el)
-    .map(blk => blockMarkup(blk).replace(/\s*\n\s*/g, ' '))
+    .map(blk => (blk.heading ? '# ' : '') + blockMarkup(blk).replace(/\s*\n\s*/g, ' '))
     .filter(Boolean)
     .join('\n');
 }

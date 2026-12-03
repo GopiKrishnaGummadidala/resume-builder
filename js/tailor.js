@@ -251,7 +251,7 @@ export function reviewPlan(doc, plan, { checkNumbers = true } = {}) {
 export function buildTailored(doc, accepted, job = {}) {
   const copy = structuredClone(doc);
   copy.id = uid();
-  for (const key of ['experience', 'education', 'projects', 'achievements']) (copy[key] || []).forEach(e => (e.id = uid()));
+  for (const key of ['experience', 'education', 'projects', 'achievements', 'conferences', 'volunteering']) (copy[key] || []).forEach(e => (e.id = uid()));
   const jobIds = new Map((doc.experience || []).map((e, i) => [e.id, i]));
   for (const c of accepted) {
     if (c.key === 'letter') continue; // the letter is its own document (buildLetter)

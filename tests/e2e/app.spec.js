@@ -49,7 +49,7 @@ test.describe('navigation', () => {
   test('every view opens from the header', async ({ page }) => {
     const nav = page.locator('.nav');
     await nav.getByRole('link', { name: 'Templates' }).click();
-    await expect(page.locator('.tpl-card')).toHaveCount(16);
+    await expect(page.locator('.tpl-card')).toHaveCount(17);
     await nav.getByRole('link', { name: 'Tailor' }).click();
     await expect(page.getByRole('heading', { name: /Tailor your CV/ })).toBeVisible();
     await nav.getByRole('link', { name: 'ATS Checker' }).click();
@@ -67,7 +67,7 @@ test.describe('navigation', () => {
     await page.locator('[data-filter="photo"]').click();
     await expect(page.locator('.tpl-card')).toHaveCount(6);
     await page.locator('[data-filter="all"]').click();
-    await expect(page.locator('.tpl-card')).toHaveCount(16);
+    await expect(page.locator('.tpl-card')).toHaveCount(17);
   });
 
   test('an unknown document id shows a not-found message', async ({ page }) => {

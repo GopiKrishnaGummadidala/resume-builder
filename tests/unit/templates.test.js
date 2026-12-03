@@ -181,12 +181,12 @@ const pageStyle = html => html.match(/<div class="page [^"]*" style="([^"]*)"/)[
 
 describe('templates list', () => {
   test('every template has a known layout, header and skills style', () => {
-    assert.equal(TEMPLATES.length, 16);
+    assert.equal(TEMPLATES.length, 17);
     assert.equal(new Set(TEMPLATES.map(t => t.id)).size, TEMPLATES.length);
     for (const t of TEMPLATES) {
       assert.ok(['single', 'side-left', 'side-right', 'profile'].includes(t.layout), t.id);
-      assert.ok(['plain', 'split', 'sidebar', 'banner', 'stacked', 'portrait'].includes(t.header), t.id);
-      assert.ok(['inline', 'chips', 'list'].includes(t.skills), t.id);
+      assert.ok(['plain', 'split', 'sidebar', 'banner', 'stacked', 'portrait', 'atlas'].includes(t.header), t.id);
+      assert.ok(['inline', 'chips', 'list', 'grouped'].includes(t.skills), t.id);
       assert.ok(t.name && t.desc && t.tags.length, t.id);
     }
   });
@@ -221,7 +221,7 @@ describe('page settings on the page', () => {
   test('hostile settings cannot add styles to the page', () => {
     const doc = sampleResume();
     doc.theme = { ...doc.theme, size: 'a4;background:url(//evil)', spacing: '1;color:red', margin: { toString: () => 'x' } };
-    assert.match(pageStyle(renderResume(doc)), /--pw:794px;--ph:1123px;--sp:1;--mg:1$/);
+    assert.match(pageStyle(renderResume(doc)), /--pw:794px;--ph:1123px;--sp:1;--mg:1;--side-width:175pt$/);
   });
 });
 
@@ -341,12 +341,12 @@ describe('editing on the page', () => {
       'personal.name', 'personal.title',
       'experience.0.role', 'experience.0.company', 'experience.0.location', 'experience.0.about', 'experience.0.start', 'experience.0.end',
       'experience.1.role', 'education.0.degree', 'education.0.school', 'education.0.location', 'education.0.start', 'education.0.end', 'education.0.details',
-      'projects.0.name', 'projects.0.link', 'projects.0.description', 'achievements.0.title', 'achievements.0.date',
+      'projects.0.name', 'projects.0.link', 'achievements.0.title', 'achievements.0.date',
     ];
     for (const t of TEMPLATES) {
       const html = renderResume(sampleResume(t.id), { editable: true });
       for (const p of paths) assert.equal(html.split(`data-edit-field="${p}"`).length - 1, 1, `${t.id}: ${p}`);
-      for (const p of ['summary', 'experience.0.bullets', 'experience.1.bullets', 'achievements.0.description']) assert.equal(html.split(`data-edit-lines="${p}"`).length - 1, 1, `${t.id}: ${p}`);
+      for (const p of ['summary', 'experience.0.bullets', 'experience.1.bullets', 'achievements.0.description', 'projects.0.description']) assert.equal(html.split(`data-edit-lines="${p}"`).length - 1, 1, `${t.id}: ${p}`);
       for (const list of ['experience', 'education', 'projects', 'achievements']) assert.ok(html.includes(`data-act="add-item" data-list="${list}"`), `${t.id}: add ${list}`);
       for (const group of ['personal', 'skills', 'extra', 'interests']) assert.ok(html.includes(`data-edit-open="${group}"`), `${t.id}: open ${group}`);
     }

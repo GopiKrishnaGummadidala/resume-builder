@@ -173,7 +173,11 @@ export function writeText(pdf, page, fontFor, place, ptPerPx) {
         const x = b.content * ptPerPx - pdf.getTextWidth('• ');
         // A browser centres its disc a little lower than the font's "•"; follow the browser.
         const y = (place(b.top + b.height * (la / (la + ld))) + b.size * 0.1) * ptPerPx;
-        pdf.text('• ', x, y, { charSpace: 0, horizontalScale: 1 });
+        if (b.square) {
+          const side = b.size * ptPerPx * 0.28;
+          pdf.setFillColor(b.color.r, b.color.g, b.color.b);
+          pdf.rect(x + side * 0.3, y - side * 1.8, side, side, 'F');
+        } else pdf.text('• ', x, y, { charSpace: 0, horizontalScale: 1 });
       }
     }
     pdf.setFont(fontFor(el), 'normal');
@@ -248,13 +252,14 @@ export function writeText(pdf, page, fontFor, place, ptPerPx) {
  */
 function bulletOf(li, origin) {
   const cs = getComputedStyle(li);
-  if (cs.listStyleType !== 'disc' || cs.display !== 'list-item') return null;
+  if (!['disc', 'square'].includes(cs.listStyleType) || cs.display !== 'list-item') return null;
   const range = document.createRange();
   range.selectNodeContents(li);
   const line = range.getClientRects()[0];
   if (!line) return null;
   const mk = getComputedStyle(li, '::marker');
   return {
+    square: cs.listStyleType === 'square',
     content: li.getBoundingClientRect().left - origin.left + (parseFloat(cs.paddingLeft) || 0),
     top: line.top - origin.top,
     height: line.height,
@@ -270,7 +275,7 @@ function bulletOf(li, origin) {
 
 /** CSS for the page picture: photos, icons and round icon backgrounds are drawn by drawGraphics. */
 export const GRAPHICS_OFF = ' .pdf-vector .r-photo, .pdf-vector svg { visibility: hidden !important; }'
-  + ' .pdf-vector .r-ico { background: transparent !important; }';
+  + ' .pdf-vector .r-ico { background: transparent !important; } .pdf-vector.tpl-atlas .r-ico::before, .pdf-vector.tpl-atlas .r-ico::after { display:none !important; }';
 
 /** Pixels per CSS pixel for icons rendered on their own. */
 const ICON_SCALE = 6;
@@ -380,7 +385,24 @@ export async function drawGraphics(pdf, page, place, ptPerPx) {
     if (colour.a === 0 || cs.display === 'none') continue;
     const b = boxOf(ico, origin);
     if (!b.w) continue;
-    disc(pdf, place, ptPerPx, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, colour);
+    if (page.classList.contains('tpl-atlas')) {
+      for (const [offset, inset, rgb] of [[11, 5, [213, 199, 170]], [6, 2, [181, 153, 100]]]) {
+        const y = place(b.y + inset) * ptPerPx;
+        pdf.setFillColor(...rgb);
+        // The tabs have rounded left edges and square right edges, as in the reference.
+        const x = (b.x - offset) * ptPerPx, w = 4 * ptPerPx, h = (b.h - inset * 2) * ptPerPx;
+        const rx = w, ry = Math.min(6 * ptPerPx, h / 2), k = 0.55228475;
+        pdf.lines([[0, h], [0, 0, -rx, 0, -rx, -ry], [0, -(h - 2 * ry)],
+          [0, -k * ry, (1 - k) * rx, -ry, rx, -ry]], x + w, y, [1, 1], 'F', true);
+      }
+    }
+    const radius = cs.borderTopLeftRadius.includes('%') ? b.w / 2 : Math.min(parseFloat(cs.borderTopLeftRadius) || 0, b.w / 2, b.h / 2);
+    if (radius >= Math.min(b.w, b.h) / 2) disc(pdf, place, ptPerPx, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, colour);
+    else {
+      const y = place(b.y) * ptPerPx;
+      pdf.setFillColor(colour.r, colour.g, colour.b);
+      pdf.roundedRect(b.x * ptPerPx, y, b.w * ptPerPx, b.h * ptPerPx, radius * ptPerPx, radius * ptPerPx, 'F');
+    }
   }
 
   // Icons, each rendered on its own at high resolution; identical icons are stored once.
