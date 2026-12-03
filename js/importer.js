@@ -643,6 +643,8 @@ export function parseResumeText(text) {
     return rest.length && isHeading(first) ? [first, rest.join('	')] : [l];
   });
   for (const line of split) {
+    // A wrapped header profile link may be emitted after a sidebar by the PDF's reading order.
+    if (current !== 'header' && /^(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com\/in|github\.com)\/\S+$/i.test(plain(line))) continue;
     const h = isHeading(line) && HEADINGS.find(([, re]) => re.test(plain(line).replace(/[:|]+$/, '').trim()));
     if (h) { current = h[0]; buckets[current] = buckets[current] || []; continue; }
     buckets[current].push(line);

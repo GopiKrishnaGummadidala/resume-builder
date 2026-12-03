@@ -229,7 +229,7 @@ test.describe('PDF download', () => {
       return { pages, text: (await fileToText(new File([blob], 'letter.pdf', { type: 'application/pdf' }))).replace(/\s+/g, ' ') };
     });
     expect(text.pages).toBe(1);
-    for (const part of ['Jordan Rivera', 'To', 'Mr. Brandt', 'Dear Mr. Brandt,', 'reliable', 'Frontend Frameworks', 'Angular and React.', 'Sincerely,']) {
+    for (const part of ['Jordan Rivera', 'To', 'Mr. Brandt', 'Dear Hiring Manager,', 'reliable', 'Frontend Frameworks', 'Angular and React.', 'Sincerely,']) {
       expect(text.text).toContain(part);
     }
   });

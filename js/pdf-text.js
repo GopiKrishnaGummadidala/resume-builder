@@ -174,6 +174,8 @@ export function writeText(pdf, page, fontFor, place, ptPerPx) {
         // A browser centres its disc a little lower than the font's "•"; follow the browser.
         const y = (place(b.top + b.height * (la / (la + ld))) + b.size * 0.1) * ptPerPx;
         if (b.square) {
+          // Retain a searchable list marker while drawing the square as a vector.
+          pdf.text('• ', x, y, { charSpace: 0, horizontalScale: 1, renderingMode: 'invisible' });
           const side = b.size * ptPerPx * 0.28;
           pdf.setFillColor(b.color.r, b.color.g, b.color.b);
           pdf.rect(x + side * 0.3, y - side * 1.8, side, side, 'F');
