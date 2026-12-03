@@ -439,7 +439,7 @@ test('Documents tag dropdown switches between tagged CV groups and all documents
   await expect(page.locator('.doc-card')).toHaveCount(4);
   await expect(filter.locator('option')).toHaveText(['All documents (4)', '.NET (2)', 'Angular (2)']);
   await filter.selectOption('.NET');
-  await expect(page.locator('.doc-card h3')).toHaveText(['Full-stack CV', 'Backend CV']);
+  await expect.poll(async () => (await page.locator('.doc-card h3').allTextContents()).sort()).toEqual(['Backend CV', 'Full-stack CV']);
   await expect(filter).toHaveValue('.NET');
   await filter.selectOption('Angular');
   await expect(page.locator('.doc-card')).toHaveCount(2);

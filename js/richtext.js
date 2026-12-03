@@ -5,6 +5,17 @@
 const BLOCK = new Set(['P', 'DIV', 'SECTION', 'ARTICLE', 'LI', 'UL', 'OL', 'TABLE', 'TR', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
 const SKIP = new Set(['STYLE', 'SCRIPT', 'HEAD', 'META', 'TITLE', 'XML']);
 
+// Template contents stay inert, including images and event attributes, while reading pasted HTML.
+function inertDom(html) {
+  const template = document.createElement('template');
+  // Strip executable attributes before parsing as Chromium can report CSP violations even
+  // for detached event attributes. Output safety still comes from text extraction + escaping.
+  const passive = html.replace(/\s+on[\w-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/<(?:img|iframe|embed|object|link|base)\b[^>]*>/gi, '');
+  template.innerHTML = passive;
+  return template.content;
+}
+
 function boldOf(el, inherited) {
   const w = el.style?.fontWeight;
   if (w) return w === 'bold' || w === 'bolder' || parseInt(w, 10) >= 600; // Google Docs wraps all in <b style="font-weight:normal">
@@ -68,8 +79,7 @@ const joinBlocks = lines => lines.reduce((acc, line, i) => acc + (i === 0 ? '' :
 
 /** Convert pasted HTML into body markup. Returns null when the HTML carries no bold or headings worth keeping. */
 export function htmlToLetterText(html) {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  const blocks = collectBlocks(doc.body, true);
+  const blocks = collectBlocks(inertDom(html), true);
   let found = false;
   const out = [];
   for (const blk of blocks) {
@@ -161,7 +171,7 @@ export function clipboardLinesHtml(html, plain, list) {
   // ChatGPT may put Markdown markers in the clipboard even alongside formatted HTML.
   // Interpret them once, rather than storing literal stars inside another bold run.
   const marked = text => escape(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  const blocks = html ? collectBlocks(new DOMParser().parseFromString(html, 'text/html').body) : [];
+  const blocks = html ? collectBlocks(inertDom(html)) : [];
   const rows = blocks.filter(b => b.parts.some(p => p.t.trim())).map(b =>
     b.parts.map(p => p.t.split('\n').map(t => p.bold ? `<strong>${marked(t)}</strong>` : marked(t)).join('<br>')).join(''));
   if (!rows.length) rows.push(...plain.split(/\r?\n/).filter(Boolean).map(marked));
@@ -171,5 +181,5 @@ export function clipboardLinesHtml(html, plain, list) {
 
 /** Clipboard HTML as CV lines, preserving bold without guessing headings. */
 export function htmlToLines(html) {
-  return editableToLines(new DOMParser().parseFromString(clipboardLinesHtml(html, '', true), 'text/html').body);
+  return editableToLines(inertDom(clipboardLinesHtml(html, '', true)));
 }
