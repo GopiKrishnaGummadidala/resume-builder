@@ -7,8 +7,14 @@ import pg from 'pg';
 const MIGRATIONS = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 const MIGRATION_LOCK = 727274; // any constant: lets only one server instance migrate at a time
 
-export function createPool(connectionString) {
-  return new pg.Pool({ connectionString, max: 10, idleTimeoutMillis: 30_000 });
+export function createPool(connectionString, schema) {
+  if (schema && !/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error('Invalid database schema name');
+  return new pg.Pool({
+    connectionString,
+    options: schema ? `-c search_path=${schema}` : undefined,
+    max: 10,
+    idleTimeoutMillis: 30_000,
+  });
 }
 
 /** Apply every migrations/*.sql not applied yet, in name order, each in its own transaction. */

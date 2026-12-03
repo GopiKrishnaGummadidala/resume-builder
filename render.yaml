@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: gopik-resume-builder
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: STATIC_DIR
+        value: "."
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_SCHEMA
+        value: craftfolio
+      - key: DATABASE_URL
+        sync: false

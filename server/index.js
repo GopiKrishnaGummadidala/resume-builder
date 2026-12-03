@@ -20,7 +20,7 @@ if (!env.DATABASE_URL) {
   console.error('DATABASE_URL is not set, e.g. postgres://craftfolio:secret@localhost:5432/craftfolio');
   process.exit(1);
 }
-const db = createPool(env.DATABASE_URL);
+const db = createPool(env.DATABASE_URL, env.DATABASE_SCHEMA);
 await migrate(db);
 
 const secureCookies = env.COOKIE_SECURE === 'true' ? true : env.COOKIE_SECURE === 'false' ? false : 'auto';
