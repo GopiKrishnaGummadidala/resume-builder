@@ -221,7 +221,7 @@ describe('page settings on the page', () => {
   test('hostile settings cannot add styles to the page', () => {
     const doc = sampleResume();
     doc.theme = { ...doc.theme, size: 'a4;background:url(//evil)', spacing: '1;color:red', margin: { toString: () => 'x' } };
-    assert.match(pageStyle(renderResume(doc)), /--pw:794px;--ph:1123px;--sp:1;--mg:1;--side-width:175pt$/);
+    assert.match(pageStyle(renderResume(doc)), /--pw:794px;--ph:1123px;--sp:1;--mg:1;--side-width:175pt;--text-scale:1$/);
   });
 });
 

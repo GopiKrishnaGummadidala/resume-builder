@@ -88,6 +88,13 @@ describe('API requests', () => {
     assert.equal(r.headers.get('cache-control'), 'no-store');
   });
 
+  test('account changes require a signed-in session', async () => {
+    for (const path of ['/api/auth/profile', '/api/auth/password']) {
+      const r = await call(path, { method: 'PUT', headers: { ...json, 'X-Craftfolio': '1' }, body: '{}' });
+      assert.equal(r.status, 401);
+    }
+  });
+
   test('unknown routes and malformed document ids are 404', async () => {
     assert.equal((await call('/api/nope')).status, 404);
     assert.equal((await call('/api/docs/..%2Fetc', { method: 'PUT', headers: { ...json, 'X-Craftfolio': '1' }, body: '{}' })).status, 404);

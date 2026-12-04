@@ -36,13 +36,15 @@ function renderAccount() {
   if (!account.available) { slot.innerHTML = ''; return; }
   if (!account.user) { slot.innerHTML = '<a href="#login" class="btn btn-sm btn-ghost">Sign in</a>'; return; }
   const email = esc(account.user.email);
+  const username = esc(account.user.username || account.user.email);
   slot.innerHTML = `<details class="acct-menu">
-      <summary class="btn btn-sm btn-ghost" title="Signed in as ${email}"><span class="acct-avatar" aria-hidden="true">${esc(account.user.email[0].toUpperCase())}</span><span class="acct-email">${email}</span></summary>
+      <summary class="btn btn-sm btn-ghost" title="Signed in as ${email}"><span class="acct-avatar" aria-hidden="true">${esc((account.user.username || account.user.email)[0].toUpperCase())}</span><span class="acct-email">${username}</span></summary>
       <div class="acct-pop">
         <p class="muted small">Signed in as</p>
         <p class="acct-who">${email}</p>
         <p class="acct-status small" role="status">${esc(STATUS_TEXT[account.status] || '')}</p>
         ${account.expired ? '<a class="btn btn-sm btn-primary" href="#login">Sign in again</a>' : ''}
+        <a class="btn btn-sm btn-ghost" href="#account">Account settings</a>
         <button type="button" class="btn btn-sm btn-ghost" data-act="sign-out">Sign out</button>
       </div>
     </details>`;
@@ -113,6 +115,53 @@ async function signOut() {
   go('#');
   route();
 }
+
+function accountPage() {
+  if (!account.user || account.expired) return `<section class="section auth"><h1>Account settings</h1><p>Sign in to edit your account.</p><a class="btn btn-primary" href="#login">Sign in</a></section>`;
+  if (account.user.delegated) return '<section class="section"><h1>Account settings</h1><p>Account details can only be changed by the account owner.</p></section>';
+  return `<section class="section auth"><div class="auth-card"><h1>Account settings</h1>
+    <form class="auth-form" data-account-form="profile">
+      <h2>Profile</h2><label>Username (display name)<input name="username" autocomplete="nickname" maxlength="80" value="${esc(account.user.username || '')}"></label>
+      <label>Email (used to sign in)<input type="email" name="email" autocomplete="username" maxlength="254" required value="${esc(account.user.email)}"></label>
+      <label>Current password<input type="password" name="currentPassword" autocomplete="current-password" maxlength="200" required></label>
+      <p class="muted small">Changing your email signs out your other sessions. Your documents stay with this account.</p>
+      <p class="auth-error" role="alert" hidden></p><p data-account-success role="status" hidden></p>
+      <button class="btn btn-primary" type="submit">Save account details</button>
+    </form>
+    <form class="auth-form" data-account-form="password">
+      <h2>Change password</h2>
+      <label>Current password<input type="password" name="currentPassword" autocomplete="current-password" maxlength="200" required></label>
+      <label>New password<input type="password" name="newPassword" autocomplete="new-password" minlength="10" maxlength="200" required></label>
+      <label>Confirm new password<input type="password" name="confirmPassword" autocomplete="new-password" minlength="10" maxlength="200" required></label>
+      <p class="muted small">Use at least 10 characters. Other sessions are signed out after the change.</p>
+      <p class="auth-error" role="alert" hidden></p><p data-account-success role="status" hidden></p>
+      <button class="btn btn-primary" type="submit">Update password</button>
+    </form></div></section>`;
+}
+
+document.addEventListener('submit', async e => {
+  const form = e.target.closest('form[data-account-form]');
+  if (!form) return;
+  e.preventDefault();
+  const error = $('.auth-error', form), success = $('[data-account-success]', form), button = $('button[type="submit"]', form);
+  error.hidden = true; success.hidden = true;
+  const currentPassword = form.elements.currentPassword.value;
+  const passwordForm = form.dataset.accountForm === 'password';
+  if (passwordForm && form.elements.newPassword.value !== form.elements.confirmPassword.value) {
+    error.textContent = 'The new passwords do not match'; error.hidden = false; return;
+  }
+  button.disabled = true;
+  try {
+    account.user = passwordForm
+      ? await api.changePassword(currentPassword, form.elements.newPassword.value)
+      : await api.updateProfile(form.elements.username.value, form.elements.email.value, currentPassword);
+    renderAccount();
+    form.querySelectorAll('input[type="password"]').forEach(input => { input.value = ''; });
+    success.textContent = passwordForm ? 'Password updated. Your other sessions have been signed out.' : 'Account details saved.';
+    success.hidden = false;
+  } catch (err) { error.textContent = err.message; error.hidden = false; }
+  finally { button.disabled = false; }
+});
 
 function authPage(mode) {
   const signup = mode === 'signup';
@@ -430,6 +479,7 @@ function route() {
   if (!h) html = homePage();
   else if (view === 'templates') html = templatesPage(arg === 'cover' ? 'cover' : 'resume');
   else if (view === 'documents') html = documentsPage();
+  else if (view === 'account') html = accountPage();
   else if (view === 'preview') { html = previewPage(arg); mount = mountPreview; }
   else if (view === 'edit') { html = editorPage(arg); mount = mountEditor; }
   else if (view === 'ats') { html = atsPage(); mount = mountAts; }
@@ -451,6 +501,8 @@ window.addEventListener('hashchange', route);
 
 // Another tab changed the documents: refresh lists; reload the editor only if its document changed.
 store.subscribe(changed => {
+  // Background document synchronization must not erase a partially completed account form.
+  if (location.hash === '#account') return;
   const editing = $('.editor')?.dataset.id;
   if (editing) {
     if (!changed.has(editing)) return;

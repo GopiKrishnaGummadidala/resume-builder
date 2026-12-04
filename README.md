@@ -52,6 +52,7 @@ The AI may only rewrite the headline and summary, reword and reorder each job's 
 
 ## Accounts
 
+- **Account settings:** from the signed-in user menu, edit the display username and sign-in email, or change the password. All changes require the current password. Email/password changes rotate the session and revoke other sessions atomically; documents remain tied to the same user ID.
 - **Sign-in:** email and password. Passwords are stored only as scrypt hashes; at least 10 characters.
 - **Sessions:** a random token in an HttpOnly, SameSite=Lax cookie (Secure over HTTPS), valid 30 days; the database keeps only its SHA-256. Signing out ends the session and removes the account's working copy from that browser.
 - **Forgery protection:** every request that changes data must carry `X-Craftfolio: 1` and come from the same origin.

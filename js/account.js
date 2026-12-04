@@ -45,6 +45,8 @@ export const api = {
   },
   register: (email, password) => call('POST', 'auth/register', { email, password }).then(d => d.user),
   login: (email, password) => call('POST', 'auth/login', { email, password }).then(d => d.user),
+  updateProfile: (username, email, currentPassword) => call('PUT', 'auth/profile', { username, email, currentPassword }).then(d => d.user),
+  changePassword: (currentPassword, newPassword) => call('PUT', 'auth/password', { currentPassword, newPassword }).then(d => d.user),
   logout: () => call('POST', 'auth/logout'),
   docs: () => call('GET', 'docs'),
   putDoc: doc => call('PUT', `docs/${encodeURIComponent(doc.id)}`, { doc }),

@@ -3,6 +3,8 @@
 //   POST   /api/auth/register  {email, password}   create an account and sign in
 //   POST   /api/auth/login     {email, password}   sign in
 //   POST   /api/auth/logout                        sign out (this browser)
+//   PUT    /api/auth/profile  {username, email, currentPassword} update profile
+//   PUT    /api/auth/password {currentPassword, newPassword}    change password; revoke other sessions
 //   GET    /api/auth/me                            {user} or {user: null}
 //   GET    /api/docs                               {docs, deleted}: every document of the user
 //   PUT    /api/docs/:id       {doc}               save a document (the newer copy wins)
@@ -85,6 +87,7 @@ export function createApp({ db, secureCookies = 'auto', trustProxy = false, stat
   const tailorByUser = rateLimiter({ max: 20, windowMs: 60 * 60_000 }); // each call costs money
   const fetchByUser = rateLimiter({ max: 30, windowMs: 60 * 60_000 });
   // Compared against when an address has no account, so a wrong address takes as long as a wrong password.
+  const accountEdits = rateLimiter({ max: 10, windowMs: 15 * 60_000 });
   const dummyHash = hashPassword('not a real password');
 
   const clientIp = req => (trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '';
@@ -106,7 +109,7 @@ export function createApp({ db, secureCookies = 'auto', trustProxy = false, stat
     const token = cookies(req)[COOKIE];
     if (!token) return null;
     const { rows } = await db.query(
-      'SELECT u.id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()',
+      'SELECT u.id, u.email, u.username FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > now()',
       [tokenHash(token)],
     );
     return rows[0] || null;
@@ -137,6 +140,48 @@ export function createApp({ db, secureCookies = 'auto', trustProxy = false, stat
     return { email, password };
   }
 
+  async function editAccount(req, passwordChange) {
+    const user = await requireUser(req);
+    if (!accountEdits(user.id)) throw new HttpError(429, 'Too many account changes. Wait a few minutes and try again.');
+    const body = await readJson(req);
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    if (!currentPassword || currentPassword.length > PASSWORD_MAX) throw new HttpError(400, 'Enter your current password');
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+    if (passwordChange && (newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX)) throw new HttpError(400, `Use ${PASSWORD_MIN} to ${PASSWORD_MAX} characters for the new password`);
+    if (!passwordChange && (username.length > 80 || !EMAIL.test(email) || email.length > 254)) throw new HttpError(400, 'Use a username of up to 80 characters and a valid email address');
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: [row] } = await client.query('SELECT id, email, username, password_hash FROM users WHERE id = $1 FOR UPDATE', [user.id]);
+      // A concurrent password change may have revoked this session while it waited for the lock.
+      const { rows: active } = await client.query('SELECT user_id FROM sessions WHERE token_hash = $1 AND user_id = $2 AND expires_at > now()', [tokenHash(cookies(req)[COOKIE]), user.id]);
+      if (!row || !active.length) throw new HttpError(401, 'Please sign in again');
+      if (!await verifyPassword(currentPassword, row.password_hash)) throw new HttpError(403, 'The current password is incorrect');
+      let updated;
+      if (passwordChange) {
+        const hash = await hashPassword(newPassword);
+        ({ rows: [updated] } = await client.query('UPDATE users SET password_hash = $1 WHERE id = $2 RETURNING id, email, username', [hash, user.id]));
+      } else {
+        ({ rows: [updated] } = await client.query('UPDATE users SET username = $1, email = $2 WHERE id = $3 RETURNING id, email, username', [username, email, user.id]));
+      }
+      let cookie;
+      if (passwordChange || row.email.toLowerCase() !== email.toLowerCase()) {
+        const token = newToken();
+        await client.query('DELETE FROM sessions WHERE user_id = $1', [user.id]);
+        await client.query(`INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '${SESSION_DAYS} days')`, [tokenHash(token), user.id]);
+        cookie = sessionCookie(req, token, SESSION_DAYS * 86400);
+      }
+      await client.query('COMMIT');
+      return [200, { user: updated }, cookie ? { 'Set-Cookie': cookie } : {}];
+    } catch (err) {
+      await client.query('ROLLBACK');
+      if (err.code === '23505') throw new HttpError(409, 'An account with this email already exists');
+      throw err;
+    } finally { client.release(); }
+  }
+
   const routes = {
     'POST /api/auth/register': async req => {
       if (!registerByIp(clientIp(req))) throw new HttpError(429, 'Too many new accounts from here. Try again later.');
@@ -145,7 +190,7 @@ export function createApp({ db, secureCookies = 'auto', trustProxy = false, stat
       const hash = await hashPassword(password);
       let user;
       try {
-        ({ rows: [user] } = await db.query('INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email', [email, hash]));
+        ({ rows: [user] } = await db.query('INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, email, username', [email, hash]));
       } catch (err) {
         if (err.code === '23505') throw new HttpError(409, 'An account with this email already exists. Sign in instead.');
         throw err;
@@ -157,10 +202,10 @@ export function createApp({ db, secureCookies = 'auto', trustProxy = false, stat
       const { email, password } = credentials(await readJson(req));
       const ip = clientIp(req);
       if (!loginByIp(ip) || !loginByAccount(`${ip}|${email.toLowerCase()}`)) throw new HttpError(429, 'Too many attempts. Wait a few minutes and try again.');
-      const { rows: [row] } = await db.query('SELECT id, email, password_hash FROM users WHERE lower(email) = lower($1)', [email]);
+      const { rows: [row] } = await db.query('SELECT id, email, username, password_hash FROM users WHERE lower(email) = lower($1)', [email]);
       const ok = await verifyPassword(password, row ? row.password_hash : await dummyHash);
       if (!row || !ok) throw new HttpError(401, 'Wrong email or password');
-      return [200, { user: { id: row.id, email: row.email } }, { 'Set-Cookie': await startSession(req, row.id) }];
+      return [200, { user: { id: row.id, email: row.email, username: row.username } }, { 'Set-Cookie': await startSession(req, row.id) }];
     },
 
     'POST /api/auth/logout': async req => {
@@ -168,6 +213,9 @@ export function createApp({ db, secureCookies = 'auto', trustProxy = false, stat
       if (token) await db.query('DELETE FROM sessions WHERE token_hash = $1', [tokenHash(token)]);
       return [200, { user: null }, { 'Set-Cookie': sessionCookie(req, '', 0) }];
     },
+
+    'PUT /api/auth/profile': req => editAccount(req, false),
+    'PUT /api/auth/password': req => editAccount(req, true),
 
     'GET /api/auth/me': async req => [200, { user: await currentUser(req) }],
 

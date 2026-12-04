@@ -519,3 +519,29 @@ test('Atlas renders grouped skills, courses and volunteering and preserves them 
   expect(pdf.text).toContain('Career mentor');
   expect(pdf.text).toContain('Cloud Engineering Community Day');
 });
+
+
+test('Atlas applies the theme colour and saves font size without changing page width', async ({ page }) => {
+  await loadSamples(page);
+  const id = await page.evaluate(async () => {
+    const { store } = await import('/js/store.js');
+    const cv = store.docs.find(d => d.type !== 'cover'); cv.templateId = 'atlas'; store.update(cv); return cv.id;
+  });
+  await page.goto(`/#edit-${id}`);
+  const text = page.locator('.a-summary');
+  const initial = await text.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await page.locator('[data-menu="themes"] > summary').click();
+  await page.locator('[data-act="color"][data-color="#7c3aed"]').click();
+  await expect(page.locator('.a-contact')).toHaveCSS('background-color', 'rgb(124, 58, 237)');
+  await expect(page.locator('.tpl-atlas .r-name')).toHaveCSS('color', 'rgb(124, 58, 237)');
+  await page.locator('[data-menu="fonts"] > summary').click();
+  await page.getByRole('slider', { name: 'Font size', exact: true }).fill('120');
+  const changed = await text.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  expect(changed / initial).toBeCloseTo(1.2, 1);
+  await expect(page.locator('.tpl-atlas')).toHaveCSS('width', '794px');
+  await page.locator('.title-input').click(); await page.reload();
+  await expect(page.locator('.a-contact')).toHaveCSS('background-color', 'rgb(124, 58, 237)');
+  const setting = await page.evaluate(async id => (await import('/js/store.js')).store.get(id).theme.fontSize, id);
+  expect(setting).toBe(120);
+  expect(await text.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(changed, 1);
+});

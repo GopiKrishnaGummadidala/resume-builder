@@ -32,7 +32,7 @@ export const SPACING_STEPS = Object.freeze([0.6, 0.8, 1, 1.2, 1.4, 1.7, 2]);
 export const MARGIN_STEPS = Object.freeze([0.5, 0.7, 0.85, 1, 1.2, 1.4]);
 export const DEFAULT_SPACING = 3; // 1-based step: multiplier 1
 export const DEFAULT_MARGIN = 4;  // 1-based step: multiplier 1
-export const DEFAULT_THEME = () => ({ color: THEME_COLORS[0], font: 'hind', spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', sidebarWidth: 175, icons: true, fullLinks: true, profileHeading: true });
+export const DEFAULT_THEME = () => ({ color: THEME_COLORS[0], font: 'hind', fontSize: 100, spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', sidebarWidth: 175, icons: true, fullLinks: true, profileHeading: true });
 
 /** Size of a document's page; unknown or missing sizes fall back to A4. */
 export const pageSize = doc => (Object.hasOwn(PAGE_SIZES, doc?.theme?.size ?? '') ? PAGE_SIZES[doc.theme.size] : PAGE_SIZES.a4);
@@ -360,6 +360,7 @@ export function normalizeDoc(raw) {
     theme: {
       color: typeof theme.color === 'string' && /^#[0-9a-f]{6}$/i.test(theme.color) ? theme.color : THEME_COLORS[0],
       font: FONTS.some(f => f.id === theme.font) ? theme.font : 'hind',
+      fontSize: typeof theme.fontSize === 'number' && Number.isFinite(theme.fontSize) ? Math.min(120, Math.max(85, theme.fontSize)) : 100,
       spacing: step(theme.spacing, SPACING_STEPS, DEFAULT_SPACING),
       margin: step(theme.margin, MARGIN_STEPS, DEFAULT_MARGIN),
       size: Object.hasOwn(PAGE_SIZES, theme.size) ? theme.size : 'a4',

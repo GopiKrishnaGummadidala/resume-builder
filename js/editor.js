@@ -221,6 +221,10 @@ function toolbarMenus(doc) {
     </details>`}
     <details class="tb-menu" data-menu="fonts"><summary class="btn btn-sm btn-ghost">Fonts</summary>
       <div class="tb-pop tb-list">
+        <label class="tb-range"><span>Font size <output data-font-size-label>${doc.theme.fontSize || 100}%</output></span>
+          <input type="range" data-role="font-size" aria-label="Font size" min="85" max="120" step="5" value="${doc.theme.fontSize || 100}">
+          <span class="muted small">100% is the template default. Larger text may add pages.</span>
+        </label>
         ${FONTS.map(f => `<button type="button" class="tb-option ${f.id === doc.theme.font ? 'active' : ''}" data-act="font" data-font="${f.id}" style="font-family:${esc(f.css)}">${esc(f.label)}</button>`).join('')}
       </div>
     </details>
@@ -434,6 +438,8 @@ export function mountEditor() {
   const syncToolbar = () => {
     $('.title-input', root).value = doc.title;
     $('[data-role="template"]', root).value = doc.templateId;
+    $('[data-role="font-size"]', root).value = doc.theme.fontSize || 100;
+    $('[data-font-size-label]', root).textContent = `${doc.theme.fontSize || 100}%`;
     $('[data-role="spacing"]', root).value = doc.theme.spacing;
     $('[data-role="margin"]', root).value = doc.theme.margin;
     $('[data-role="color"]', root).value = doc.theme.color;
@@ -570,7 +576,10 @@ export function mountEditor() {
   root.addEventListener('input', e => {
     const role = e.target.dataset.role;
     if (role === 'spacing' || role === 'margin') doc.theme[role] = Number(e.target.value);
-    else if (role === 'color') {
+    else if (role === 'font-size') {
+      doc.theme.fontSize = Math.min(120, Math.max(85, Number(e.target.value) || 100));
+      $('[data-font-size-label]', root).textContent = `${doc.theme.fontSize}%`;
+    } else if (role === 'color') {
       doc.theme.color = e.target.value;
       $$('.swatch', root).forEach(s => s.classList.toggle('active', s.dataset.color === doc.theme.color));
     } else return;
@@ -777,7 +786,7 @@ export function mountEditor() {
     else if (act === 'color' || act === 'font' || act === 'layout-reset') {
       if (act === 'color') doc.theme.color = b.dataset.color;
       else if (act === 'font') doc.theme.font = b.dataset.font;
-      else Object.assign(doc.theme, { spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', sidebarWidth: 175, icons: true, fullLinks: true, profileHeading: true });
+      else Object.assign(doc.theme, { fontSize: 100, spacing: DEFAULT_SPACING, margin: DEFAULT_MARGIN, size: 'a4', sidebarWidth: 175, icons: true, fullLinks: true, profileHeading: true });
       syncToolbar();
       refresh();
       commit();

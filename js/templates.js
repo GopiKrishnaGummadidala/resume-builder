@@ -498,7 +498,7 @@ function header(p, variant, E, summary, theme = {}) {
 function pageWrap(doc, inner) {
   const size = pageSize(doc);
   const scale = pageScale(doc);
-  const style = `--accent:${esc(doc.theme.color)};--font:${fontCss(doc.theme.font)};--pw:${size.W}px;--ph:${size.H}px;--sp:${scale.spacing};--mg:${scale.margin};--side-width:${Math.min(230, Math.max(140, Number(doc.theme.sidebarWidth) || 175))}pt`;
+  const style = `--accent:${esc(doc.theme.color)};--font:${fontCss(doc.theme.font)};--pw:${size.W}px;--ph:${size.H}px;--sp:${scale.spacing};--mg:${scale.margin};--side-width:${Math.min(230, Math.max(140, Number(doc.theme.sidebarWidth) || 175))}pt;--text-scale:${Math.min(120, Math.max(85, Number(doc.theme.fontSize) || 100)) / 100}`;
   const numbered = templateOf(doc.templateId).pageNumbers ? ' data-page-numbers' : '';
   const icons = doc.theme.icons === false ? ' no-icons' : '';
   const variantOf = templateOf(doc.templateId).css; // a variant also wears its base template's styles
